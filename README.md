@@ -338,4 +338,6 @@ Voir le dépôt [MasterEventRelay](https://github.com/Ashfall-Codex/MasterEventR
 
 ## Licence
 
-Voir le fichier [LICENSE](LICENSE).
+MasterEvent est sous licence **GPL v3** (voir `LICENSE`), avec des termes additionnels au titre de la section 7 : conservation de l'attribution à Ashfall Codex, versions modifiées clairement identifiées comme telles, et aucun droit sur les noms MasterEvent et Ashfall Codex. Voir [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md).
+
+Le serveur relais est un projet distinct, sous licence PolyForm Noncommercial 1.0.0 : voir [MasterEventRelay](https://github.com/Ashfall-Codex/MasterEventRelay).
