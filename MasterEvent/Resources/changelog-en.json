@@ -1,38 +1,49 @@
 {
-  "tagline": "Same-name sheets kept safe, a removable Standard template and a more responsive second screen.",
+  "tagline": "Roll requests for the whole table with follow-up, hidden threshold and advantage, and free rolls with the dice you choose.",
   "entries": [
     {
-      "version": "3.0.3",
-      "date": "November 2026",
-      "headline": "This update brings improvements and fixes.",
+      "version": "3.0.4",
+      "date": "December 2026",
+      "headline": "The GM requests a roll from several players at once and follows the answers on a card. The free roll takes the dice you choose.",
       "sections": [
+        {
+          "title": "Roll request",
+          "icon": "HandPointRight",
+          "items": [
+            "Request a roll from several players at once, or from the whole table with \"All\". An icon in the scene bar opens the request.",
+            "A follow-up card shows in the Scene tab and on the second screen: who succeeded, who failed, who has not answered yet, who skipped, and the count of successes.",
+            "From the card, ask again the players who have not answered, withdraw the request or close the follow-up. A withdrawn request disappears on the player's side.",
+            "A player who picks \"Dismiss\" lets you know: their line shows that they skipped.",
+            "Hidden threshold: the player rolls without knowing the threshold or the verdict. You see the result and can reveal it to the table. Every player must be on 3.0.4, an older version ignores these requests.",
+            "Advantage and disadvantage: the player rolls twice, and the better or the worse of the two rolls counts.",
+            "Situational bonus: add a bonus or a penalty to a request, without touching the player's sheet.",
+            "On a template in Target mode, each player aims at their own stat value, which you can adjust for the whole request.",
+            "The request's stat list filters as you type a few letters.",
+            "A group request writes a single line in the chat."
+          ]
+        },
+        {
+          "title": "Free roll",
+          "icon": "Dice",
+          "items": [
+            "\"Other...\" rolls the dice you choose: number of dice, number of faces, sum, highest die or lowest die, and a bonus. Both the GM and the players have it, and your last settings are remembered.",
+            "A GM who plays a character makes the free roll with their own sheet, under their character's name."
+          ]
+        },
         {
           "title": "Sheets and templates",
           "icon": "IdCard",
           "items": [
-            "Two sheets with the same name on two templates no longer overwrite each other. Creating \"Lucien\" on a second template overwrote their first sheet, on your computer and in your Ashfall Connect vault alike. Each sheet is now stored on its own, and the sheets you already have stay where they are.",
-            "On a given template, a name already in use is refused when you create a sheet, with a warning.",
-            "The Standard template can be deleted like any other once you have another template, and it no longer comes back at startup.",
-            "The confirmation for deleting a template tells you how many sheets use it. They stay, but without a template."
+            "Your stats no longer go back to their default values when you join a session. Until now you had to apply your sheet again: it is now kept and sent to the GM.",
+            "The progression rules and the point allocation saved by Ashfall Connect are no longer lost when the plugin saves a template or a sheet again."
           ]
         },
         {
-          "title": "Second screen",
-          "icon": "Desktop",
+          "title": "Fixes",
+          "icon": "Wrench",
           "items": [
-            "In the GM page's bar, the lobby copies the /masterevent join invitation to send to your players. If the browser refuses to copy, the invitation is shown so you can copy it by hand.",
-            "Access requests in the bar take you to their list, where each new request lights up as it arrives.",
-            "Request a roll straight from a player's row, without opening their details.",
-            "A second click on a row's name closes its details. The open row is marked with a line.",
-            "On the GM page, an error message no longer fades while you are in the game: it waits for you to come back to the page and shows when the failure happened.",
-            "An empty field tells you how to add a marker or an NPC to it.",
-            "On the player page, your roll results show up right away, even from the Turn order tab.",
-            "The browser tab's title flags a roll request or your turn.",
-            "A GM announcement you hid no longer comes back when you reload the page. The next one shows up, even if it repeats the same text.",
-            "With no sheet loaded, the player page tells you where to pick one.",
-            "On both pages, player avatars stay visible during a loading screen or when a player moves away for a moment.",
-            "Reloading a page no longer risks leaving it blank when it is open in several tabs.",
-            "The access link is no longer written to the Dalamud log when the browser fails to open."
+            "A player who gets back to their lobby after restarting the game no longer believes they are the GM of the session.",
+            "Checkboxes have an outline and fill in once ticked: their state is easier to read."
           ]
         }
       ]
