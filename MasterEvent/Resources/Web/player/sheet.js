@@ -198,7 +198,8 @@ function renderStats(s) {
   // En mode cible, le seuil du MJ remplace la valeur de la stat : la surligner tromperait.
   const request = ROOM_VIEWS.has(s.view) ? s.request : null;
   const highlighted = request && !s.display.statTarget ? request.statId : null;
-  const highlightTip = request ? fmt('PlayerView.RequestedTileFmt', request.threshold) : null;
+  let highlightTip = null;
+  if (request) highlightTip = request.threshold == null ? t('PlayerView.RequestedTile') : fmt('PlayerView.RequestedTileFmt', request.threshold);
 
   const search = $('stat-search');
   const searchable = stats.length > STAT_FILTER_THRESHOLD;

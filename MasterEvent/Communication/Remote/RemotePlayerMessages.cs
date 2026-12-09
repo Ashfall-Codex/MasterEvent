@@ -53,8 +53,10 @@ public sealed record RemotePlayerGm(string? Name, bool Connected);
 // « gmAway » ; hors « none », la fin de tour est grisée.
 public sealed record RemotePlayerPrimary(string Kind, string? StatName, bool CanEndTurn, bool GroupTurn, string Hold);
 
-// StatId nul : jet sans stat, ou stat absente de la fiche (Missing).
-public sealed record RemotePlayerRequest(string? StatId, string StatName, int Threshold, bool Missing);
+// StatId nul : jet sans stat, ou stat absente de la fiche (Missing). Threshold nul : seuil caché.
+// Edge : « adv », « dis » ou nul.
+public sealed record RemotePlayerRequest(string? StatId, string StatName, int? Threshold, bool Missing,
+    string? Edge = null, int Bonus = 0);
 
 // Shield vaut 0 quand le modèle masque le bouclier, ici comme dans les autres listes.
 public sealed record RemotePlayerSheet

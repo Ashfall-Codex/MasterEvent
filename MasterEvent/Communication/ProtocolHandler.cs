@@ -113,6 +113,15 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
             case MessageType.RollRequest:
                 if (session.IsConnected) session.ReceiveRollRequest(msg);
                 break;
+            case MessageType.RollDecline:
+                session.ReceiveRollDecline(msg);
+                break;
+            case MessageType.RollCancel:
+                session.ReceiveRollCancel(msg);
+                break;
+            case MessageType.RollReveal:
+                if (session.IsConnected && SessionManager.FormatRollReveal(msg) is { } reveal) Plugin.ChatGui.Print(reveal);
+                break;
             case MessageType.RoomMembers:
                 HandleRoomMembers(msg);
                 break;
@@ -125,6 +134,7 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
                 break;
             case MessageType.LeaderChanged:
                 if (msg.PlayerHash != null) session.SetSceneLeader(msg.PlayerHash, msg.PlayerName);
+                AskNewGmForState(msg.PlayerHash);
                 break;
         }
     }
@@ -323,6 +333,7 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
         {
             if (msg.RoomKey != null && msg.RoomKey == previousRoom) session.HoldRoomStateForRefresh();
             else session.ReleaseRoomState();
+            session.SheetSyncPending = true;
         }
 
         // Fallback: if GM and no server cache was restored, try local cache
@@ -469,14 +480,20 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
         var alreadyActive = string.Equals(session.ActiveTemplate?.Name, msg.Template.Name,
             StringComparison.Ordinal);
 
+        // Le MJ rediffuse son modèle à chaque arrivée : le réappliquer effacerait la fiche de chacun.
+        if (alreadyActive)
+        {
+            session.SwitchActiveTemplate(msg.Template);
+            return;
+        }
+
         session.ApplyTemplate(msg.Template);
 
         // Le joueur retrouve sa fiche pour ce modèle plutôt que les valeurs par défaut.
-        if (!alreadyActive)
-            session.LoadFirstSheetFor(msg.Template.Name);
+        if (session.LoadFirstSheetFor(msg.Template.Name) == null)
+            session.ReapplyLoadedSheetFor(msg.Template.Name);
 
-        if (!alreadyActive)
-            Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.TemplateReceived"), msg.Template.Name));
+        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.TemplateReceived"), msg.Template.Name));
     }
 
     private void HandlePlayerUpdate(RelayMessage msg)
@@ -485,18 +502,24 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
 
         session.GmIsPlayer = msg.GmIsPlayer;
 
+        var sheetUnknownToGm = false;
         foreach (var incoming in msg.Players)
         {
             var local = session.PartyMembers.FirstOrDefault(p => p.Hash == incoming.Hash);
             if (local != null)
             {
-                local.Hp = incoming.Hp;
-                local.HpMax = incoming.HpMax;
-                local.Mp = incoming.Mp;
-                local.MpMax = incoming.MpMax;
+                var keepSheet = incoming.Hash == session.LocalPlayerHash && session.TakeSheetSync(local, incoming);
+                sheetUnknownToGm |= keepSheet;
+                if (!keepSheet)
+                {
+                    local.Hp = incoming.Hp;
+                    local.HpMax = incoming.HpMax;
+                    local.Mp = incoming.Mp;
+                    local.MpMax = incoming.MpMax;
+                    local.Counters = incoming.Counters?.Select(c => c.DeepCopy()).ToList();
+                    local.Stats = incoming.Stats?.Select(s => s.DeepCopy()).ToList();
+                }
                 local.Shield = incoming.Shield;
-                local.Counters = incoming.Counters?.Select(c => c.DeepCopy()).ToList();
-                local.Stats = incoming.Stats?.Select(s => s.DeepCopy()).ToList();
                 local.TempModifier = incoming.TempModifier;
                 local.TempModTurns = incoming.TempModTurns;
                 local.IsGm = incoming.IsGm;
@@ -524,6 +547,19 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
                 });
             }
         }
+
+        if (sheetUnknownToGm) session.SendPlayerStatUpdate();
+    }
+
+    // Un MJ arrivé après nous ne diffuse l'état des joueurs qu'à la prochaine arrivée : sans demande,
+    // il garderait nos stats par défaut jusque-là.
+    private void AskNewGmForState(string? leaderHash)
+    {
+        if (leaderHash == null || leaderHash == session.LocalPlayerHash) return;
+        if (session.IsGm || !session.IsConnected || session.LoadedSheetName == null) return;
+
+        session.SheetSyncPending = true;
+        session.RequestUpdate();
     }
 
     private void HandleTurnUpdate(RelayMessage msg)
@@ -600,7 +636,13 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
     {
         if (msg.RollMarkerName == null) return;
 
-        session.NoteRollAnswered(msg.RollerHash);
+        session.NoteRollAnswered(msg);
+
+        if (msg.RollKeep != null)
+        {
+            HandleFreeRoll(msg, msg.RollMarkerName);
+            return;
+        }
 
         // Ajouter à l'historique
         var rolls = msg.RollDice is { Length: > 1 } ? msg.RollDice : null;
@@ -619,6 +661,8 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
             Target = msg.RollTarget,
             Success = msg.RollSuccess,
             IndividualRolls = rolls,
+            Edge = RollEdge.Normalize(msg.RollEdge),
+            EdgeRolls = msg.RollEdgeDice,
         };
         session.AddRollToHistory(result);
         session.NoteOwnRoll(result, configuration.ShowDiceAnimation ? diceRollOverlay : null);
@@ -626,7 +670,7 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
         var rollMarkerName = msg.RollMarkerName;
         var rollTotal = msg.RollTotal;
         var rollMax = msg.RollMax;
-        var chatMsg = BuildStatRollChat(msg, rollMarkerName, rolls);
+        var chatMsg = SessionManager.WithEdge(BuildStatRollChat(msg, rollMarkerName, rolls), msg.RollEdge, msg.RollEdgeDice);
 
         // Mise à jour du marqueur (immédiate ou différée selon l'animation)
         void UpdateMarkerResult()
@@ -652,13 +696,43 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
                 session.ActiveTemplate?.CriticalSuccessThreshold ?? 0,
                 session.ActiveTemplate?.CriticalFailureThreshold ?? 0,
                 session.ActiveTemplate?.RollLowerIsBetter ?? false,
-                msg.RollTarget, msg.RollSuccess);
+                msg.RollTarget, msg.RollSuccess, msg.RollEdgeDice);
             diceRollOverlay.DeferAction(UpdateMarkerResult);
             diceRollOverlay.DeferChatMessage(chatMsg);
         }
         else
         {
             UpdateMarkerResult();
+            Plugin.ChatGui.Print(chatMsg);
+        }
+    }
+
+    private void HandleFreeRoll(RelayMessage msg, string name)
+    {
+        var result = new DiceResult
+        {
+            RollerName = name,
+            RollerHash = msg.RollerHash,
+            RawRoll = msg.RollResult,
+            Modifier = msg.RollTempModifier,
+            TempModifier = msg.RollTempModifier != 0 ? msg.RollTempModifier : null,
+            Total = msg.RollTotal,
+            DiceMax = msg.RollMax,
+            IndividualRolls = msg.RollDice,
+            DiceFormula = msg.DiceFormula ?? $"{msg.RollDice?.Length ?? 1}d{msg.RollMax}",
+            Keep = DiceKeep.Normalize(msg.RollKeep),
+        };
+        session.AddRollToHistory(result);
+        session.NoteOwnRoll(result, configuration.ShowDiceAnimation ? diceRollOverlay : null);
+
+        var chatMsg = SessionManager.FormatFreeRollChat(result);
+        if (configuration.ShowDiceAnimation)
+        {
+            diceRollOverlay.ShowFree(result);
+            diceRollOverlay.DeferChatMessage(chatMsg);
+        }
+        else
+        {
             Plugin.ChatGui.Print(chatMsg);
         }
     }

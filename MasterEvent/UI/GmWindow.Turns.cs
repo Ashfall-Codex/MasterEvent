@@ -22,7 +22,7 @@ public sealed partial class GmWindow
 
         // Checkbox HasActed partagé
         var hasActed = group.HasActed;
-        if (ImGui.Checkbox("##grp_acted", ref hasActed))
+        if (ThemedCheckbox.Draw("##grp_acted", ref hasActed))
             sceneActions.SetActedAt(firstMemberIdx, hasActed);
         ImGui.SameLine();
 

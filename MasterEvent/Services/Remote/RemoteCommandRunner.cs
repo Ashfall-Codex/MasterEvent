@@ -50,6 +50,7 @@ public sealed class RemoteCommandRunner(SessionManager session, SceneActions act
                 ? From(actions.Roll(new SceneTarget(kind, reference), c.Stat))
                 : RemoteOutcome.Fail(RemoteErrors.BadArgs),
             RemoteOps.RollRequest => RollRequest(c, now),
+            RemoteOps.RollCall => From(actions.ActOnRollCall(c.Ref ?? string.Empty, c.Kind ?? string.Empty)),
             RemoteOps.Admit => From(actions.Admit(c.Hash ?? string.Empty)),
             RemoteOps.Deny => From(actions.DenyGroup(c.Hash ?? string.Empty, c.Hashes)),
             RemoteOps.Announce => Announce(c, now),

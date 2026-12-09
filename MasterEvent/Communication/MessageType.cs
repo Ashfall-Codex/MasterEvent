@@ -38,6 +38,9 @@ public static class MessageType
     public const string RosterUpdate = "rosterUpdate";
     public const string TurnEndSelf = "turnEndSelf";
     public const string RollRequest = "rollRequest";
+    public const string RollDecline = "rollDecline";
+    public const string RollCancel = "rollCancel";
+    public const string RollReveal = "rollReveal";
     public const string RoomMembers = "roomMembers";
     public const string GmHandover = "gmHandover";
     public const string HandoverPending = "handoverPending";

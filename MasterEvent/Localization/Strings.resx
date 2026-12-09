@@ -971,10 +971,10 @@ Désactivez pour rester connecté en instance.</value>
     <value>Formule de dé</value>
   </data>
   <data name="Dice.Count" xml:space="preserve">
-    <value>Nombre de d&#233;s</value>
+    <value>Dés</value>
   </data>
   <data name="Dice.Faces" xml:space="preserve">
-    <value>Nombre de faces</value>
+    <value>Faces</value>
   </data>
   <data name="Dice.FormulaTooltip" xml:space="preserve">
     <value>Format : XdY (ex: 1d100, 2d6, 1d20)</value>
@@ -3674,5 +3674,179 @@ Désactivez pour rester connecté en instance.</value>
   </data>
   <data name="PlayerWeb.Err.unknown" xml:space="preserve">
     <value>Action refusée.</value>
+  </data>
+  <data name="Dice.Other" xml:space="preserve">
+    <value>Autre...</value>
+  </data>
+  <data name="Dice.OtherTooltip" xml:space="preserve">
+    <value>Choisir ses dés, sans stat</value>
+  </data>
+  <data name="Dice.FreeTitle" xml:space="preserve">
+    <value>Dés au choix</value>
+  </data>
+  <data name="Dice.FreeKeep" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Dice.FreeKeepSum" xml:space="preserve">
+    <value>Somme</value>
+  </data>
+  <data name="Dice.FreeKeepHighest" xml:space="preserve">
+    <value>Meilleur</value>
+  </data>
+  <data name="Dice.FreeKeepLowest" xml:space="preserve">
+    <value>Pire</value>
+  </data>
+  <data name="Dice.FreeKeepHighestFmt" xml:space="preserve">
+    <value>{0}, meilleur</value>
+  </data>
+  <data name="Dice.FreeKeepLowestFmt" xml:space="preserve">
+    <value>{0}, pire</value>
+  </data>
+  <data name="Dice.FreeBonus" xml:space="preserve">
+    <value>Bonus</value>
+  </data>
+  <data name="Dice.FreeMalus" xml:space="preserve">
+    <value>Malus</value>
+  </data>
+  <data name="Dice.FreeRollFmt" xml:space="preserve">
+    <value>Lancer {0}</value>
+  </data>
+  <data name="Chat.FreeRoll" xml:space="preserve">
+    <value>[MasterEvent] {0} lance {1}</value>
+  </data>
+  <data name="Chat.RollRequestedGroup" xml:space="preserve">
+    <value>[MasterEvent] Le MJ demande un jet de {0} à {1} joueurs.</value>
+  </data>
+  <data name="Chat.RollRequestedHidden" xml:space="preserve">
+    <value>[MasterEvent] Le MJ demande à {0} un jet de {1}.</value>
+  </data>
+  <data name="Chat.RollDeclined" xml:space="preserve">
+    <value>[MasterEvent] {0} a passé le jet demandé.</value>
+  </data>
+  <data name="Chat.RollCancelled" xml:space="preserve">
+    <value>[MasterEvent] Le MJ a retiré sa demande de jet.</value>
+  </data>
+  <data name="Chat.RollRevealThreshold" xml:space="preserve">
+    <value>[MasterEvent] Jet de {0}, seuil {1} : {2}</value>
+  </data>
+  <data name="Chat.RollReveal" xml:space="preserve">
+    <value>[MasterEvent] Jet de {0} : {1}</value>
+  </data>
+  <data name="Chat.RollRevealSuccessFmt" xml:space="preserve">
+    <value>{0} {1} (réussite)</value>
+  </data>
+  <data name="Chat.RollRevealFailureFmt" xml:space="preserve">
+    <value>{0} {1} (échec)</value>
+  </data>
+  <data name="Chat.RollAdvantageFmt" xml:space="preserve">
+    <value>{0}, avantage ({1} et {2})</value>
+  </data>
+  <data name="Chat.RollDisadvantageFmt" xml:space="preserve">
+    <value>{0}, désavantage ({1} et {2})</value>
+  </data>
+  <data name="RollRequest.BannerHidden" xml:space="preserve">
+    <value>Le MJ vous demande un jet de {0}.</value>
+  </data>
+  <data name="RollRequest.ToastHidden" xml:space="preserve">
+    <value>Le MJ vous demande un jet de {0}</value>
+  </data>
+  <data name="RollRequest.Advantage" xml:space="preserve">
+    <value>Avantage : deux jets, le meilleur compte.</value>
+  </data>
+  <data name="RollRequest.Disadvantage" xml:space="preserve">
+    <value>Désavantage : deux jets, le moins bon compte.</value>
+  </data>
+  <data name="RollRequest.BonusFmt" xml:space="preserve">
+    <value>Bonus de circonstance : {0}</value>
+  </data>
+  <data name="RollRequest.MalusFmt" xml:space="preserve">
+    <value>Malus de circonstance : {0}</value>
+  </data>
+  <data name="RollRequest.Adjustment" xml:space="preserve">
+    <value>Ajustement</value>
+  </data>
+  <data name="RollRequest.AdjustPreviewFmt" xml:space="preserve">
+    <value>Seuil de {0} : {1}</value>
+  </data>
+  <data name="RollRequest.HintAdjust" xml:space="preserve">
+    <value>Chacun vise sa propre valeur de la statistique, déplacée de cet ajustement.</value>
+  </data>
+  <data name="RollRequest.Dice" xml:space="preserve">
+    <value>Dés</value>
+  </data>
+  <data name="RollRequest.EdgeNone" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="RollRequest.EdgeAdvantage" xml:space="preserve">
+    <value>Avantage</value>
+  </data>
+  <data name="RollRequest.EdgeDisadvantage" xml:space="preserve">
+    <value>Désavantage</value>
+  </data>
+  <data name="RollRequest.Bonus" xml:space="preserve">
+    <value>Bonus</value>
+  </data>
+  <data name="RollRequest.Hidden" xml:space="preserve">
+    <value>Seuil caché</value>
+  </data>
+  <data name="RollRequest.HiddenHint" xml:space="preserve">
+    <value>Le joueur ne voit ni le seuil ni le verdict. Vous seul les lisez, et pouvez les révéler ensuite.</value>
+  </data>
+  <data name="RollRequest.ForNone" xml:space="preserve">
+    <value>Choisissez au moins un joueur</value>
+  </data>
+  <data name="RollRequest.ForCount" xml:space="preserve">
+    <value>Jet demandé à {0} joueurs</value>
+  </data>
+  <data name="RollRequest.All" xml:space="preserve">
+    <value>Tous</value>
+  </data>
+  <data name="RollRequest.None" xml:space="preserve">
+    <value>Aucun</value>
+  </data>
+  <data name="PlayerView.RollRequestNoStatHidden" xml:space="preserve">
+    <value>Le MJ vous demande un jet sans stat.</value>
+  </data>
+  <data name="PlayerView.RequestedTile" xml:space="preserve">
+    <value>Le MJ attend ce jet</value>
+  </data>
+  <data name="Group.AskRollAll" xml:space="preserve">
+    <value>Demander un jet à plusieurs joueurs</value>
+  </data>
+  <data name="RollCall.Close" xml:space="preserve">
+    <value>Fermer ce suivi</value>
+  </data>
+  <data name="RollCall.NoAnswer" xml:space="preserve">
+    <value>Aucune réponse pour l'instant</value>
+  </data>
+  <data name="RollCall.SummaryFmt" xml:space="preserve">
+    <value>Réussites : {0} sur {1}</value>
+  </data>
+  <data name="RollCall.TitleFmt" xml:space="preserve">
+    <value>{0}, seuil {1}</value>
+  </data>
+  <data name="RollCall.TitleHiddenFmt" xml:space="preserve">
+    <value>{0}, seuil caché {1}</value>
+  </data>
+  <data name="RollCall.SuccessFmt" xml:space="preserve">
+    <value>{0}, réussite</value>
+  </data>
+  <data name="RollCall.FailureFmt" xml:space="preserve">
+    <value>{0}, échec</value>
+  </data>
+  <data name="RollCall.Declined" xml:space="preserve">
+    <value>a passé</value>
+  </data>
+  <data name="RollCall.Waiting" xml:space="preserve">
+    <value>en attente</value>
+  </data>
+  <data name="RollCall.Repeat" xml:space="preserve">
+    <value>Relancer</value>
+  </data>
+  <data name="RollCall.Withdraw" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="RollCall.Reveal" xml:space="preserve">
+    <value>Révéler</value>
   </data>
 </root>

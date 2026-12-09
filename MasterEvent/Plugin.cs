@@ -367,6 +367,9 @@ public sealed class Plugin : IDalamudPlugin
         if (!string.IsNullOrEmpty(Configuration.LobbyCode))
         {
             sessionManager.LobbyCode = Configuration.LobbyCode;
+            // UpdateRole ne tranche pas en lobby : sans ça, un invité se croit MJ jusqu'à joinConfirm,
+            // diffuse un état que le relais rejette et lit « direction refusée ».
+            sessionManager.IsGm = Configuration.LobbyIsCreator;
             Plugin.Log.Info($"[MasterEvent] Lobby restauré : {Configuration.LobbyCode}");
         }
 

@@ -161,6 +161,13 @@ public static partial class DiceControls
         for (var i = 0; i < session.RollHistory.Count && i < maxEntries; i++)
         {
             var roll = session.RollHistory[i];
+            if (roll.IsFree)
+            {
+                var free = $"{roll.RollerName}: {FreeDice.Describe(roll.DiceFormula!, roll.Keep, roll.IndividualRolls, roll.TempModifier ?? 0, roll.Total)}";
+                ImGui.TextColored(i == 0 ? MasterEventTheme.TextStrong : MasterEventTheme.TextDim, free);
+                continue;
+            }
+
             // Mode seuil (cible présente, total = dé brut) : la valeur est un seuil, pas un bonus.
             var isThreshold = roll.Target != null && roll.Total == roll.RawRoll;
             var rollModStr = isThreshold ? roll.Modifier.ToString() : StatDisplay.Signed(roll.Modifier);

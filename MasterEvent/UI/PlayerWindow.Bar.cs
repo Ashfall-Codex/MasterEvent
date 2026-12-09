@@ -111,6 +111,7 @@ public sealed partial class PlayerWindow
         && Environment.TickCount64 - primaryChangedAt >= PrimaryInertMs;
 
     private long lastRollAt;
+    private const string FreeRollId = "##free_roll_popup";
 
     // Un jet part au relais et le premier prend la demande du MJ : le second clic d'un double clic,
     // sur la même tuile ou sur ce que la fenêtre Dés refermée découvre, ne relance rien.
@@ -375,13 +376,19 @@ public sealed partial class PlayerWindow
         var local = LocalPlayer;
         using (ImRaii.Disabled(local == null))
         {
-            DiceControls.DrawDiceTile(Loc.Get("Dice.NoStat"), null, "player_roll_simple",
-                ImGui.GetContentRegionAvail().X, 40f * ImGuiHelpers.GlobalScale, () =>
-                {
-                    RollOnce(() => session.RollDiceForPlayer(session.LocalPlayerHash));
-                    ImGui.CloseCurrentPopup();
-                });
+            var tileWidth = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2f;
+            var tileHeight = 40f * ImGuiHelpers.GlobalScale;
+            DiceControls.DrawDiceTile(Loc.Get("Dice.NoStat"), null, "player_roll_simple", tileWidth, tileHeight, () =>
+            {
+                RollOnce(() => session.RollDiceForPlayer(session.LocalPlayerHash));
+                ImGui.CloseCurrentPopup();
+            });
+            ImGui.SameLine();
+            DiceControls.DrawDiceTile(Loc.Get("Dice.Other"), null, "player_roll_other", tileWidth, tileHeight,
+                () => FreeRollPopup.Open(FreeRollId));
         }
+        // La fenêtre Dés reste ouverte derrière : son historique montre le jet.
+        FreeRollPopup.Draw(FreeRollId, configuration, roll => RollOnce(() => session.RollFree(roll, asGm: false)));
 
         if (local?.Stats is { Count: > 0 } stats)
         {

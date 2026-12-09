@@ -35,5 +35,21 @@ public class DiceResult
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int[]? IndividualRolls { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DiceFormula { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Keep { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Edge { get; set; }
+
+    /// Les deux jets d'un avantage ou d'un désavantage, RawRoll étant celui gardé.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? EdgeRolls { get; set; }
+
+    [JsonIgnore]
+    public bool IsFree => Keep != null && DiceFormula != null;
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 }

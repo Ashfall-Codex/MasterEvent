@@ -254,6 +254,34 @@ public class RelayMessage
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RollSuccess { get; set; }
 
+    // Jet libre seulement. Son bonus voyage dans rollTempModifier.
+    [JsonPropertyName("rollKeep")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RollKeep { get; set; }
+
+    // Relie une réponse (statRoll, rollDecline) à la demande du MJ, et rollCancel à ce qu'il retire.
+    [JsonPropertyName("requestId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RequestId { get; set; }
+
+    // Demande de groupe : un rollRequest par joueur, tous du même requestId.
+    [JsonPropertyName("requestCount")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RequestCount { get; set; }
+
+    [JsonPropertyName("rollEdge")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RollEdge { get; set; }
+
+    // Les deux jets d'un avantage. Hors de rollDice, qu'une 3.0.3 lirait comme des dés à additionner.
+    [JsonPropertyName("rollEdgeDice")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? RollEdgeDice { get; set; }
+
+    [JsonPropertyName("rollBonus")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RollBonus { get; set; }
+
     public string Serialize() => JsonSerializer.Serialize(this);
 
     public static RelayMessage? Deserialize(string json)

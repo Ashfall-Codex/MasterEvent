@@ -4,6 +4,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using MasterEvent.Localization;
+using MasterEvent.UI.Components;
 
 namespace MasterEvent.UI;
 
@@ -65,7 +66,7 @@ public sealed class RgpdConsentWindow : MasterEventWindowBase
         ImGui.Spacing();
 
         // Checkbox
-        ImGui.Checkbox(Loc.Get("Rgpd.Consent.Checkbox"), ref checkboxAccepted);
+        ThemedCheckbox.Draw(Loc.Get("Rgpd.Consent.Checkbox"), ref checkboxAccepted);
 
         ImGui.Spacing();
 

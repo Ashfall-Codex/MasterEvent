@@ -1,6 +1,8 @@
+using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 
 namespace MasterEvent.UI.Components;
 
@@ -43,6 +45,17 @@ public static class Buttons
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, MasterEventTheme.AccentColor with { W = 0.4f });
         var clicked = ImGui.Button(label, new Vector2(width, height));
         ImGui.PopStyleColor(3);
+        return clicked;
+    }
+
+    // Bouton discret cerclé, pour une action qui voisine des cases à cocher : même contour qu'elles.
+    public static bool Outlined(string label, float width = 0f, float height = 0f)
+    {
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, MathF.Max(1f, 1.5f * ImGuiHelpers.GlobalScale));
+        ImGui.PushStyleColor(ImGuiCol.Border, MasterEventTheme.AccentText);
+        var clicked = Quiet(label, width, height);
+        ImGui.PopStyleColor();
+        ImGui.PopStyleVar();
         return clicked;
     }
 

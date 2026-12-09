@@ -23,7 +23,7 @@ public sealed class GmRemoteBridge : RemoteBridgeBase<RemoteState>
         "RollRequest.WindowTitle", "RollRequest.For", "RollRequest.Stat", "RollRequest.Threshold", "RollRequest.Send",
         "RollRequest.HintTarget", "RollRequest.HintLower", "RollRequest.HintHigher",
         "Gm.AnnounceButton", "Gm.AnnounceTooltip", "Gm.AnnouncePopupTitle", "Gm.AnnouncePopupHint", "Gm.AnnounceSend",
-        "Gm.Cancel",
+        "Gm.Cancel", "RollCall.Repeat", "RollCall.Withdraw", "RollCall.Reveal", "RollCall.Close",
     ];
 
     private const string ModulePrefix = "MasterEvent.Resources.WebModules.Gm.";

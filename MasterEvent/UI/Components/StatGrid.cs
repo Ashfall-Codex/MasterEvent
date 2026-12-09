@@ -22,20 +22,29 @@ public static class StatGrid
     // Ce qu'il faut pour des tuiles cliquables : la tuile surlignée est celle que le MJ attend, et
     // tempModifier, le bonus temporaire qui s'ajoutera au jet, s'annonce dans l'infobulle.
     private readonly record struct Rolling(Action<StatValue> OnRoll, string? HighlightedStatId,
-        string? HighlightTooltip, int TempModifier);
+        string? HighlightTooltip, int TempModifier, Action? OnOther);
+
+    // Tuile « Autre... » du jet libre, reconnue par référence : aucune stat ne la porte.
+    private static readonly StatValue OtherStat = new() { Id = "##free_roll" };
 
     public static void Draw(IReadOnlyList<StatValue> stats, float width, Action<StatValue>? onRoll = null,
-        string? highlightedStatId = null, string? highlightTooltip = null, int tempModifier = 0)
+        string? highlightedStatId = null, string? highlightTooltip = null, int tempModifier = 0, Action? onOther = null)
     {
-        if (stats.Count == 0) return;
+        if (stats.Count == 0 && (onRoll == null || onOther == null)) return;
 
         Rolling? rolling = onRoll != null
-            ? new Rolling(onRoll, highlightedStatId, highlightTooltip, tempModifier)
+            ? new Rolling(onRoll, highlightedStatId, highlightTooltip, tempModifier, onOther)
             : null;
 
         var tiles = stats.Select(ToTile).ToList();
         var abilities = tiles.Where(t => t.Basis.Length == 0).ToList();
         var skills = tiles.Where(t => t.Basis.Length > 0).ToList();
+        if (rolling?.OnOther != null)
+        {
+            var other = new Tile(Loc.Get("Dice.Other"), string.Empty, string.Empty, 0, Loc.Get("Dice.Other"), OtherStat);
+            tiles.Add(other);
+            (skills.Count > 0 ? skills : abilities).Add(other);
+        }
 
         if (abilities.Count == 0 || skills.Count == 0)
         {
@@ -206,7 +215,10 @@ public static class StatGrid
         ImGui.SetCursorScreenPos(min);
         // ImGui refuse un bouton de taille nulle, possible dans une fenêtre réduite à rien.
         if (ImGui.InvisibleButton("##stat_" + tile.Stat.Id, Vector2.Max(max - min, Vector2.One)))
-            roll.OnRoll(tile.Stat);
+        {
+            if (ReferenceEquals(tile.Stat, OtherStat)) roll.OnOther?.Invoke();
+            else roll.OnRoll(tile.Stat);
+        }
         var hovered = ImGui.IsItemHovered();
         if (hovered) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         return (hovered, roll.HighlightedStatId != null && roll.HighlightedStatId == tile.Stat.Id);
@@ -216,6 +228,12 @@ public static class StatGrid
     private static void DrawRollTooltip(Tile tile, bool nameHidden, bool highlighted, Rolling rolling)
     {
         ImGui.BeginTooltip();
+        if (ReferenceEquals(tile.Stat, OtherStat))
+        {
+            ImGui.TextColored(MasterEventTheme.TextSecondary, Loc.Get("Dice.OtherTooltip"));
+            ImGui.EndTooltip();
+            return;
+        }
         if (nameHidden)
             ImGui.TextUnformatted(tile.FullName);
         if (highlighted && !string.IsNullOrEmpty(rolling.HighlightTooltip))

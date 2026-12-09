@@ -214,8 +214,15 @@ public class SessionManager(string pluginConfigDir)
     public RollRequest? PendingRollRequest { get; private set; }
     public Action? OnRollRequested { get; set; }
 
-    private readonly HashSet<string> awaitingRoll = [];
-    public bool IsAwaitingRoll(string playerHash) => awaitingRoll.Contains(playerHash);
+    private const int MaxRollCalls = 4;
+    private readonly List<RollCall> rollCalls = [];
+    private string? announcedRollCall;
+
+    /// Les demandes de jet envoyées d'ici, la plus récente d'abord.
+    public IReadOnlyList<RollCall> RollCalls => rollCalls;
+
+    public bool IsAwaitingRoll(string playerHash) =>
+        rollCalls.Any(c => c.Entries.Any(e => e.Hash == playerHash && e.State == RollCallState.Waiting));
 
     public List<PlayerData> PartyMembers { get; } = new();
 
@@ -610,11 +617,13 @@ public class SessionManager(string pluginConfigDir)
         stateBroadcastIsFull = false;
         if (!IsGm) return;
 
+        // Le modèle d'abord : une 3.0.3 remet ses joueurs aux valeurs par défaut en le recevant,
+        // et l'état des joueurs envoyé juste après les rétablit.
+        if (full && ActiveTemplate != null) BroadcastTemplate();
         BroadcastPlayerUpdate();
         if (!full) return;
 
         BroadcastUpdate();
-        if (ActiveTemplate != null) BroadcastTemplate();
         if (CurrentTurnState is { IsActive: true }) BroadcastTurnState();
         if (CurrentWeatherId != 0) BroadcastWeather(CurrentWeatherId, CurrentWeatherName ?? "");
         if (CurrentEorzeaTime != null) BroadcastTime(CurrentEorzeaTime);
@@ -776,12 +785,23 @@ public class SessionManager(string pluginConfigDir)
     /// </summary>
     private void ExecuteRoll(string name, List<StatValue>? stats, int tempModifier, string? statId,
         IVitalEntity? target = null, string? rollerHash = null, bool requireEditRights = true,
-        int? requiredThreshold = null)
+        RollRequest? request = null)
     {
         if (string.IsNullOrWhiteSpace(name)) return;
 
         var formula = ActiveTemplate?.DiceFormula ?? "1d100";
         var detail = DiceEngine.RollDetailed(formula);
+        var edge = RollEdge.Normalize(request?.Edge);
+        int[]? edgeRolls = null;
+        if (edge != null)
+        {
+            var second = DiceEngine.RollDetailed(formula);
+            edgeRolls = [detail.Sum, second.Sum];
+            if (KeepsSecondRoll(edge, detail.Sum, second.Sum)) detail = second;
+        }
+
+        // Le bonus de circonstance rejoint le bonus ponctuel : le total reste lisible par une 3.0.3.
+        tempModifier += request?.Bonus ?? 0;
         var rawRoll = detail.Sum;
         var diceMax = DiceEngine.GetMax(formula);
         var modifier = 0;
@@ -801,10 +821,15 @@ public class SessionManager(string pluginConfigDir)
 
         // Seuil fixé par le MJ : il prime sur celui du modèle et se compare au résultat affiché,
         // le total en mode modificateur, le dé brut en mode cible.
-        if (requiredThreshold is { } threshold)
+        if (request is { Threshold: { } threshold })
         {
             var success = ActiveTemplate?.IsSuccess(outcome.Total, threshold) ?? outcome.Total >= threshold;
             outcome = outcome with { Target = threshold, Success = success };
+        }
+        // Seuil caché : le MJ tranche, même là où le modèle rendrait son propre verdict.
+        else if (request != null)
+        {
+            outcome = outcome with { Target = null, Success = null };
         }
 
         var total = outcome.Total;
@@ -824,10 +849,12 @@ public class SessionManager(string pluginConfigDir)
             Target = outcome.Target,
             Success = outcome.Success,
             IndividualRolls = rolls,
+            Edge = edge,
+            EdgeRolls = edgeRolls,
         };
         AddRollToHistory(result);
 
-        var chatMsg = FormatRollChat(name, rawRoll, diceMax, totalModifier, total, statName, rolls, outcome);
+        var chatMsg = WithEdge(FormatRollChat(name, rawRoll, diceMax, totalModifier, total, statName, rolls, outcome), edge, edgeRolls);
         if (ShowDiceAnimation && diceRollOverlay != null)
         {
             // Mode seuil : le total est le dé brut, la stat et le bonus déplacent la cible. Les animer comme
@@ -838,7 +865,7 @@ public class SessionManager(string pluginConfigDir)
                 ActiveTemplate?.CriticalSuccessThreshold ?? 0,
                 ActiveTemplate?.CriticalFailureThreshold ?? 0,
                 ActiveTemplate?.RollLowerIsBetter ?? false,
-                outcome.Target, outcome.Success);
+                outcome.Target, outcome.Success, edgeRolls);
             // Le résultat n'atterrit sur la fiche qu'à la fin de l'animation, sinon il la précède.
             if (target != null)
                 diceRollOverlay.DeferAction(() => ApplyRollResult(target, total, diceMax));
@@ -870,57 +897,170 @@ public class SessionManager(string pluginConfigDir)
                 RollDice = rolls,
                 RollTarget = outcome.Target,
                 RollSuccess = outcome.Success,
+                RequestId = request?.Id,
+                RollEdge = edge,
+                RollEdgeDice = edgeRolls,
             };
             _ = relayClient.SendAsync(msg);
         }
     }
+
+    // Ne prend pas la demande de jet du MJ : elle attend une stat et un seuil.
+    public void RollFree(FreeRoll request, bool asGm)
+    {
+        var roll = request.Clamped();
+        string name;
+        string? rollerHash = null;
+        if (asGm)
+        {
+            name = Loc.Get("Gm.Title");
+        }
+        else
+        {
+            var player = PartyMembers.FirstOrDefault(p => p.Hash == LocalPlayerHash);
+            if (player == null) return;
+            name = player.Name;
+            rollerHash = LocalPlayerHash;
+        }
+
+        var (rolls, kept) = FreeDice.Roll(roll);
+        var result = new DiceResult
+        {
+            RollerName = name,
+            RollerHash = rollerHash,
+            RawRoll = kept,
+            Modifier = roll.Bonus,
+            TempModifier = roll.Bonus != 0 ? roll.Bonus : null,
+            Total = kept + roll.Bonus,
+            DiceMax = FreeDice.Max(roll),
+            IndividualRolls = rolls,
+            DiceFormula = roll.Formula,
+            Keep = roll.Keep,
+        };
+        AddRollToHistory(result);
+
+        var chatMsg = FormatFreeRollChat(result);
+        if (ShowDiceAnimation && diceRollOverlay != null)
+        {
+            diceRollOverlay.ShowFree(result);
+            NoteOwnRoll(result, diceRollOverlay);
+            diceRollOverlay.DeferChatMessage(chatMsg);
+        }
+        else
+        {
+            NoteOwnRoll(result, null);
+            Plugin.ChatGui.Print(chatMsg);
+        }
+
+        if (relayClient is { IsConnected: true } && (!asGm || CanEdit))
+        {
+            _ = relayClient.SendAsync(new RelayMessage
+            {
+                Type = MessageType.StatRoll,
+                RollMarkerName = name,
+                RollerHash = rollerHash,
+                RollResult = kept,
+                RollMax = result.DiceMax,
+                RollTempModifier = roll.Bonus,
+                RollTotal = result.Total,
+                DiceFormula = roll.Formula,
+                RollDice = rolls,
+                RollKeep = roll.Keep,
+            });
+        }
+    }
+
+    public static string FormatFreeRollChat(DiceResult result) =>
+        string.Format(Loc.Get("Chat.FreeRoll"), result.RollerName, FreeDice.Describe(result.DiceFormula ?? "?",
+            result.Keep, result.IndividualRolls, result.TempModifier ?? 0, result.Total));
 
     private static void ApplyRollResult(IVitalEntity entity, int total, int diceMax)
     {
         entity.LastRollResult = total;
         entity.LastRollMax = diceMax;
     }
-    public void RollDiceForPlayer(string playerHash, string? statId = null, int? requiredThreshold = null)
+    public void RollDiceForPlayer(string playerHash, string? statId = null)
     {
         var player = PartyMembers.FirstOrDefault(p => p.Hash == playerHash);
         if (player == null) return;
 
-        if (requiredThreshold == null && playerHash == LocalPlayerHash
-            && PendingRollRequest is { } pending && pending.StatId == statId)
+        RollRequest? request = null;
+        if (playerHash == LocalPlayerHash && PendingRollRequest is { } pending && pending.StatId == statId)
         {
-            requiredThreshold = pending.Threshold;
+            request = pending;
             PendingRollRequest = null;
         }
 
         ExecuteRoll(player.Name, player.Stats, player.TempModifier, statId,
-            rollerHash: playerHash, requireEditRights: false, requiredThreshold: requiredThreshold);
+            rollerHash: playerHash, requireEditRights: false, request: request);
     }
-    public void RequestRoll(PlayerData player, StatValue? stat, int threshold)
-    {
-        if (!CanEdit || relayClient is not { IsConnected: true }) return;
 
-        var statName = stat?.Name ?? Loc.Get("Dice.NoStat");
-        _ = relayClient.SendAsync(new RelayMessage
+    public void RequestRoll(PlayerData player, StatValue? stat, int threshold)
+        => RequestRolls([player], new RollAsk(stat?.Id, threshold));
+
+    public RollCall? RequestRolls(IReadOnlyList<PlayerData> players, RollAsk ask)
+    {
+        if (!CanEdit || relayClient is not { IsConnected: true } || players.Count == 0) return null;
+
+        var call = new RollCall
+        {
+            Id = Guid.NewGuid().ToString("N")[..12],
+            StatId = ask.StatId,
+            StatName = ask.StatId == null ? Loc.Get("Dice.NoStat") : RequestedStatName(players, ask.StatId),
+            Hidden = ask.Hidden,
+            Edge = RollEdge.Normalize(ask.Edge),
+            Bonus = ask.Bonus,
+        };
+        foreach (var player in players)
+        {
+            var threshold = ask.Threshold;
+            if (ask.PerPlayerTarget)
+                threshold += (player.Stats?.FirstOrDefault(s => s.Id == ask.StatId)?.Modifier ?? 0) + player.TempModifier;
+            call.Entries.Add(new RollCallEntry { Hash = player.Hash, Name = player.Name, Threshold = threshold });
+        }
+
+        rollCalls.Insert(0, call);
+        if (rollCalls.Count > MaxRollCalls) rollCalls.RemoveRange(MaxRollCalls, rollCalls.Count - MaxRollCalls);
+
+        foreach (var entry in call.Entries)
+            SendRollRequest(call, entry, call.Entries.Count);
+
+        Plugin.ChatGui.Print(call.Entries.Count > 1
+            ? string.Format(Loc.Get("Chat.RollRequestedGroup"), call.StatName, call.Entries.Count)
+            : string.Format(Loc.Get("Chat.RollRequested"), call.Entries[0].Name, call.StatName, call.Entries[0].Threshold));
+        return call;
+    }
+
+    private string RequestedStatName(IReadOnlyList<PlayerData> players, string statId) =>
+        players.Select(p => p.Stats?.FirstOrDefault(s => s.Id == statId)?.Name).FirstOrDefault(n => n != null)
+        ?? ActiveTemplate?.StatDefinitions?.FirstOrDefault(d => d.Id == statId)?.Name
+        ?? "?";
+
+    // Un message par joueur, même pour un groupe : c'est la seule forme qu'une 3.0.3 sait lire.
+    private void SendRollRequest(RollCall call, RollCallEntry entry, int count)
+    {
+        _ = relayClient?.SendAsync(new RelayMessage
         {
             Type = MessageType.RollRequest,
-            TargetHash = player.Hash,
-            RollMarkerName = player.Name,
-            StatId = stat?.Id,
-            StatName = statName,
-            RollTarget = threshold,
+            TargetHash = entry.Hash,
+            RollMarkerName = entry.Name,
+            StatId = call.StatId,
+            StatName = call.StatName,
+            RollTarget = call.Hidden ? null : entry.Threshold,
+            RequestId = call.Id,
+            RequestCount = count > 1 ? count : null,
+            RollEdge = call.Edge,
+            RollBonus = call.Bonus != 0 ? call.Bonus : null,
         });
-
-        awaitingRoll.Add(player.Hash);
-        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.RollRequested"), player.Name, statName, threshold));
     }
 
     public void ReceiveRollRequest(RelayMessage msg)
     {
-        if (msg.TargetHash == null || msg.RollTarget is not { } threshold) return;
+        // Sans seuil, seule une demande suivie est valable : c'est un seuil caché.
+        if (msg.TargetHash == null || (msg.RollTarget == null && msg.RequestId == null)) return;
 
         var statName = msg.StatName ?? Loc.Get("Dice.NoStat");
-        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.RollRequested"),
-            msg.RollMarkerName ?? "?", statName, threshold));
+        AnnounceRollRequest(msg, statName);
 
         if (msg.TargetHash != LocalPlayerHash)
         {
@@ -931,9 +1071,28 @@ public class SessionManager(string pluginConfigDir)
 
         // Sans StatId, le MJ a demandé un jet sans stat ; avec, une stat introuvable ici part sans stat.
         var statId = ResolveRequestedStat(msg);
-        PendingRollRequest = new RollRequest(statId, statName, threshold, StatMissing: msg.StatId != null && statId == null);
-        Plugin.ToastGui.ShowQuest(string.Format(Loc.Get("RollRequest.Toast"), statName, threshold));
+        PendingRollRequest = new RollRequest(statId, statName, msg.RollTarget, msg.StatId != null && statId == null,
+            msg.RequestId, RollEdge.Normalize(msg.RollEdge), msg.RollBonus ?? 0);
+        Plugin.ToastGui.ShowQuest(msg.RollTarget is { } threshold
+            ? string.Format(Loc.Get("RollRequest.Toast"), statName, threshold)
+            : string.Format(Loc.Get("RollRequest.ToastHidden"), statName));
         OnRollRequested?.Invoke();
+    }
+
+    private void AnnounceRollRequest(RelayMessage msg, string statName)
+    {
+        if (msg.RequestCount is > 1 and var count)
+        {
+            if (msg.RequestId == announcedRollCall) return;
+            announcedRollCall = msg.RequestId;
+            Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.RollRequestedGroup"), statName, count));
+            return;
+        }
+
+        var name = msg.RollMarkerName ?? "?";
+        Plugin.ChatGui.Print(msg.RollTarget is { } threshold
+            ? string.Format(Loc.Get("Chat.RollRequested"), name, statName, threshold)
+            : string.Format(Loc.Get("Chat.RollRequestedHidden"), name, statName));
     }
 
     private string? ResolveRequestedStat(RelayMessage msg)
@@ -945,20 +1104,155 @@ public class SessionManager(string pluginConfigDir)
         return stats.FirstOrDefault(s => s.Name == msg.StatName)?.Id;
     }
 
-    public void NoteRollAnswered(string? rollerHash)
+    /// Rattache un jet reçu à la demande qui l'attendait. Pour un seuil caché, le joueur n'a pas pu
+    /// trancher : le verdict est posé sur le message, pour l'affichage de celui qui a demandé seulement.
+    public void NoteRollAnswered(RelayMessage msg)
     {
-        if (rollerHash != null) awaitingRoll.Remove(rollerHash);
+        if (msg.RollerHash == null || FindAwaitedEntry(msg) is not { } entry) return;
+
+        entry.State = RollCallState.Answered;
+        entry.Total = msg.RollTotal;
+        entry.Success = msg.RollSuccess
+                        ?? ActiveTemplate?.IsSuccess(msg.RollTotal, entry.Threshold)
+                        ?? msg.RollTotal >= entry.Threshold;
+
+        if (msg.RollTarget != null) return;
+        msg.RollTarget = entry.Threshold;
+        msg.RollSuccess = entry.Success;
+    }
+
+    private RollCallEntry? FindAwaitedEntry(RelayMessage msg)
+    {
+        if (msg.RequestId != null)
+            return rollCalls.FirstOrDefault(c => c.Id == msg.RequestId)?.Entries
+                .FirstOrDefault(e => e.Hash == msg.RollerHash && e.State != RollCallState.Answered);
+
+        // Une 3.0.3 ne renvoie pas l'identifiant : sa réponse se reconnaît au seuil qu'elle porte et à la stat.
+        if (msg.RollTarget == null) return null;
+        for (var i = rollCalls.Count - 1; i >= 0; i--)
+        {
+            var call = rollCalls[i];
+            if (call.Hidden || (call.StatId == null ? msg.StatName != null : msg.StatName != call.StatName)) continue;
+            if (call.Entries.FirstOrDefault(e => e.Hash == msg.RollerHash && e.State == RollCallState.Waiting) is { } entry)
+                return entry;
+        }
+        return null;
     }
 
     public void AnswerRollRequest()
     {
         if (PendingRollRequest is not { } request) return;
 
+        RollDiceForPlayer(LocalPlayerHash, request.StatId);
         PendingRollRequest = null;
-        RollDiceForPlayer(LocalPlayerHash, request.StatId, request.Threshold);
     }
 
-    public void DismissRollRequest() => PendingRollRequest = null;
+    public void DismissRollRequest()
+    {
+        if (PendingRollRequest is { Id: { } id } && relayClient is { IsConnected: true })
+            _ = relayClient.SendAsync(new RelayMessage { Type = MessageType.RollDecline, RequestId = id, PlayerHash = LocalPlayerHash });
+        PendingRollRequest = null;
+    }
+
+    public void ReceiveRollDecline(RelayMessage msg)
+    {
+        var entry = rollCalls.FirstOrDefault(c => c.Id == msg.RequestId)?.Entries.FirstOrDefault(e => e.Hash == msg.PlayerHash);
+        if (entry is not { State: RollCallState.Waiting }) return;
+
+        entry.State = RollCallState.Declined;
+        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.RollDeclined"), entry.Name));
+    }
+
+    public void ReceiveRollCancel(RelayMessage msg)
+    {
+        if (msg.RequestId == null || PendingRollRequest?.Id != msg.RequestId) return;
+
+        PendingRollRequest = null;
+        Plugin.ChatGui.Print(Loc.Get("Chat.RollCancelled"));
+    }
+
+    /// Retire la demande à ceux qui n'ont pas répondu et garde les résultats déjà reçus.
+    public void CancelRollCall(string id)
+    {
+        if (rollCalls.FirstOrDefault(c => c.Id == id) is not { } call) return;
+
+        WithdrawRollCall(call);
+        call.Entries.RemoveAll(e => e.State != RollCallState.Answered);
+        if (call.Entries.Count == 0) rollCalls.Remove(call);
+    }
+
+    public void CloseRollCall(string id)
+    {
+        if (rollCalls.FirstOrDefault(c => c.Id == id) is not { } call) return;
+
+        WithdrawRollCall(call);
+        rollCalls.Remove(call);
+    }
+
+    private void WithdrawRollCall(RollCall call)
+    {
+        if (call.AnyWaiting && relayClient is { IsConnected: true })
+            _ = relayClient.SendAsync(new RelayMessage { Type = MessageType.RollCancel, RequestId = call.Id });
+    }
+
+    public void RepeatRollCall(string id)
+    {
+        if (!CanEdit || relayClient is not { IsConnected: true }) return;
+        if (rollCalls.FirstOrDefault(c => c.Id == id) is not { } call) return;
+
+        var pending = call.Entries.Where(e => e.State != RollCallState.Answered).ToList();
+        foreach (var entry in pending)
+        {
+            entry.State = RollCallState.Waiting;
+            SendRollRequest(call, entry, pending.Count);
+        }
+    }
+
+    public void RevealRollCall(string id)
+    {
+        if (!CanEdit || relayClient is not { IsConnected: true }) return;
+        if (rollCalls.FirstOrDefault(c => c.Id == id) is not { Hidden: true, Revealed: false, Answered: > 0 } call) return;
+
+        var msg = new RelayMessage
+        {
+            Type = MessageType.RollReveal,
+            RequestId = call.Id,
+            StatName = call.StatName,
+            RollTarget = call.CommonThreshold,
+            RollHistory = call.Entries.Where(e => e.State == RollCallState.Answered)
+                .Select(e => new DiceResult { RollerName = e.Name, RollerHash = e.Hash, Total = e.Total, Target = e.Threshold, Success = e.Success })
+                .ToArray(),
+        };
+        _ = relayClient.SendAsync(msg);
+        call.Revealed = true;
+        if (FormatRollReveal(msg) is { } line) Plugin.ChatGui.Print(line);
+    }
+
+    public static string? FormatRollReveal(RelayMessage msg)
+    {
+        if (msg.RollHistory is not { Length: > 0 } results) return null;
+
+        var verdicts = string.Join(", ", results.Select(r => string.Format(
+            Loc.Get(r.Success == true ? "Chat.RollRevealSuccessFmt" : "Chat.RollRevealFailureFmt"), r.RollerName, r.Total)));
+        var stat = msg.StatName ?? Loc.Get("Dice.NoStat");
+        return msg.RollTarget is { } threshold
+            ? string.Format(Loc.Get("Chat.RollRevealThreshold"), stat, threshold, verdicts)
+            : string.Format(Loc.Get("Chat.RollReveal"), stat, verdicts);
+    }
+
+    public static string WithEdge(string line, string? edge, int[]? rolls)
+    {
+        if (RollEdge.Normalize(edge) is not { } kind || rolls is not { Length: 2 }) return line;
+        return string.Format(Loc.Get(kind == RollEdge.Advantage ? "Chat.RollAdvantageFmt" : "Chat.RollDisadvantageFmt"),
+            line, rolls[0], rolls[1]);
+    }
+
+    // L'avantage garde le jet le plus favorable, qui est le plus bas quand le modèle se joue en jet-sous.
+    private bool KeepsSecondRoll(string edge, int first, int second)
+    {
+        var wantsLow = (ActiveTemplate?.RollLowerIsBetter ?? false) == (edge == RollEdge.Advantage);
+        return wantsLow ? second < first : second > first;
+    }
 
     public void RequestUpdate()
     {
@@ -1097,6 +1391,34 @@ public class SessionManager(string pluginConfigDir)
 
 
     public string? LoadedSheetName { get; private set; }
+
+    /// Levé à l'entrée dans une salle et à l'arrivée d'un MJ : sa copie de nos stats ne connaît
+    /// peut-être pas la fiche chargée ici. Le premier état des joueurs qu'il envoie tranche.
+    public bool SheetSyncPending { get; set; }
+
+    /// Vrai si le MJ ignore la fiche chargée : la fiche locale est alors gardée, et à renvoyer.
+    /// Une copie identique laisse la main au MJ, dont les PV courants survivent ainsi à un retour.
+    public bool TakeSheetSync(PlayerData local, PlayerData incoming)
+    {
+        if (!SheetSyncPending || LoadedSheetName == null) return false;
+
+        var mine = local.Stats ?? [];
+        var theirs = incoming.Stats ?? [];
+        // Autres définitions : le MJ joue un autre modèle, c'est templateShare qui chargera la fiche.
+        if (mine.Count != theirs.Count || mine.Any(s => theirs.All(t => t.Id != s.Id))) return false;
+
+        SheetSyncPending = false;
+        return local.HpMax != incoming.HpMax || local.MpMax != incoming.MpMax
+               || mine.Any(s => theirs.First(t => t.Id == s.Id).Modifier != s.Modifier);
+    }
+
+    // LoadFirstSheetFor ne recharge pas une fiche déjà chargée, même si ApplyTemplate vient d'effacer ses valeurs.
+    public void ReapplyLoadedSheetFor(string templateName)
+    {
+        if (LoadedSheetName == null || LoadPlayerSheet(LoadedSheetName) is not { } sheet) return;
+        if (string.Equals(sheet.TemplateName, templateName, StringComparison.Ordinal))
+            ApplyPlayerSheet(sheet);
+    }
     public string? LoadedSheetDisplayName { get; private set; }
     public Action<string>? ActiveTemplateFollowed { get; set; }
     private bool MayChooseTemplate => IsGm || IsGmAsPlayer || !IsConnected;
@@ -1546,7 +1868,7 @@ public class SessionManager(string pluginConfigDir)
     public void ClearLobbyPlayers()
     {
         PendingRollRequest = null;
-        awaitingRoll.Clear();
+        rollCalls.Clear();
         PartyMembers.RemoveAll(p => p.IsLobbyPlayer);
         lobbyGroupLabels.Clear();
         // Nettoyer les labels des joueurs locaux

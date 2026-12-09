@@ -29,6 +29,10 @@ public class Configuration : IPluginConfiguration
     public bool AutoApplyWaymarks { get; set; } = true;
     public bool SuppressInInstance { get; set; } = true;
     public bool ShowDiceAnimation { get; set; } = true;
+    public int FreeRollCount { get; set; } = 1;
+    public int FreeRollFaces { get; set; } = 20;
+    public string FreeRollKeep { get; set; } = "sum";
+    public int FreeRollBonus { get; set; }
     public float DiceAnimationSpeed { get; set; } = 1f;
     public bool ShowTacticalOverlay { get; set; }
     public bool ShowPlayerToggleButton { get; set; } = true;

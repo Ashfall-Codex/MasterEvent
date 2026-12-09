@@ -61,7 +61,7 @@ public static class MarkerCard
             }
             ImGui.SameLine();
             var isBoss = marker.IsBoss;
-            if (ImGui.Checkbox($"{Loc.Get("Marker.Boss")}##boss_{label}", ref isBoss))
+            if (ThemedCheckbox.Draw($"{Loc.Get("Marker.Boss")}##boss_{label}", ref isBoss))
             {
                 marker.IsBoss = isBoss;
 

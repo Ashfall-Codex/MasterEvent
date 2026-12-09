@@ -175,6 +175,9 @@ public sealed partial class GmWindow
         if (gmAccess)
             icons.Add(new(FontAwesomeIcon.Bullhorn, "scene_announce", Loc.Get("Gm.AnnounceTooltip"),
                 () => requestOpenAnnouncePopup = true));
+        if (CanAskRolls)
+            icons.Add(new(FontAwesomeIcon.HandPointRight, "scene_ask_roll", Loc.Get("RollRequest.WindowTitle"),
+                () => RollRequestWindowRef?.OpenForAll()));
         if (combat)
             icons.Add(new(FontAwesomeIcon.Plus, "scene_add_participant", Loc.Get("Turns.AddParticipant"),
                 () => ImGui.OpenPopup("##add_participant_popup")));

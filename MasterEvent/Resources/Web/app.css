@@ -1566,6 +1566,100 @@ button {
   resize: vertical;
 }
 
+/* Suivi des demandes de jet du MJ, au-dessus de l'historique */
+
+.calls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.call {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.call-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.call-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--accent-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-summary,
+.call-conditions {
+  margin: 2px 0 0;
+  color: var(--text-2);
+}
+
+.call-conditions {
+  color: var(--muted);
+}
+
+.call-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.call-entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.call-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-state {
+  flex: none;
+}
+
+.call-state.is-waiting {
+  color: var(--pending);
+}
+
+.call-state.is-declined {
+  color: var(--muted);
+}
+
+.call-state.is-success {
+  color: var(--success);
+}
+
+.call-state.is-failure {
+  color: var(--danger);
+}
+
+.call-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.call-actions:empty {
+  display: none;
+}
+
 /* Liste des jets, partagée avec la page joueur */
 
 .rolls {

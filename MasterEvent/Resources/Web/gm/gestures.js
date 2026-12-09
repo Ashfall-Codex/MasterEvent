@@ -1,6 +1,7 @@
 import { copyInvite } from './bar.js';
+import { onCall } from './calls.js';
 import {
-  ACTION_ASK, ACTION_COPY_INVITE, ACTION_DENY_CANCEL, ACTION_DENY_CONFIRM, ACTION_DETAIL, ACTION_DETAIL_CLOSE, ACTION_ROLL_STAT,
+  ACTION_ASK, ACTION_CALL, ACTION_COPY_INVITE, ACTION_DENY_CANCEL, ACTION_DENY_CONFIRM, ACTION_DETAIL, ACTION_DETAIL_CLOSE, ACTION_ROLL_STAT,
   ACTION_SHOW_PENDING, CONTROL_INERT_MS, OP_ADMIT, OP_ANNOUNCE, OP_DENY, OP_ROLL, OP_SET_ACTED, REPEATABLE,
 } from './constants.js';
 import { command, isLocked } from './commands.js';
@@ -78,6 +79,7 @@ const ACTIONS = {
   [ACTION_DENY_CANCEL]: onDenyCancel,
   [ACTION_SHOW_PENDING]: showPending,
   [ACTION_COPY_INVITE]: copyInvite,
+  [ACTION_CALL]: onCall,
 };
 
 function onClick(event) {

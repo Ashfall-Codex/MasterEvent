@@ -1878,7 +1878,7 @@ public sealed partial class GmWindow
             ImGui.TextColored(MasterEventTheme.AccentText, Loc.Get("Models.Export"));
             ImGui.Separator();
 
-            ImGui.Checkbox(Loc.Get("Models.ExportPermanent") + "##perm_" + templateName, ref exportPermanent);
+            ThemedCheckbox.Draw(Loc.Get("Models.ExportPermanent") + "##perm_" + templateName, ref exportPermanent);
             if (ImGui.IsItemHovered())
             {
                 ImGui.BeginTooltip();

@@ -33,8 +33,9 @@ public sealed class RollRequestPopup(SessionManager session, Func<bool> playerVi
             using (Plugin.PluginInterface.UiBuilder.IconFontFixedWidthHandle.Push())
                 ImGui.TextColored(MasterEventTheme.AccentText, FontAwesomeIcon.Dice.ToIconString());
             ImGui.SameLine();
-            ImGui.TextColored(MasterEventTheme.TextStrong,
-                string.Format(Loc.Get("RollRequest.Banner"), request.StatName, request.Threshold));
+            ImGui.TextColored(MasterEventTheme.TextStrong, RollRequestText.Banner(request));
+            foreach (var condition in RollRequestText.Conditions(request))
+                ImGui.TextColored(MasterEventTheme.TextSecondary, condition);
 
             ImGuiHelpers.ScaledDummy(6f);
 
