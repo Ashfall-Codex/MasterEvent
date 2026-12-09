@@ -120,6 +120,11 @@ public sealed class RollRequestWindow : MasterEventWindowBase
     private static bool Matches(string name, string query) =>
         query.Length == 0 || SettingsCatalog.IndexOf(name, query, out _) >= 0;
 
+    private readonly record struct Layout(float Label, float Field)
+    {
+        public float Width => Label + Field;
+    }
+
     protected override void DrawContents()
     {
         var scale = ImGuiHelpers.GlobalScale;
@@ -132,52 +137,24 @@ public sealed class RollRequestWindow : MasterEventWindowBase
         // Les trois segments ont la même largeur : le plus long libellé fixe celle du champ, donc de la fenêtre.
         var edgeLabels = new[] { Loc.Get("RollRequest.EdgeNone"), Loc.Get("RollRequest.EdgeAdvantage"), Loc.Get("RollRequest.EdgeDisadvantage") };
         var segmentWidth = edgeLabels.Max(label => ImGui.CalcTextSize(label).X) + 20f * scale;
-        var fieldWidth = Math.Max(320f * scale - labelWidth, segmentWidth * edgeLabels.Length + 6f * scale);
-        var width = labelWidth + fieldWidth;
+        var layout = new Layout(labelWidth, Math.Max(320f * scale - labelWidth, segmentWidth * edgeLabels.Length + 6f * scale));
 
-        DrawRecipients(eligible, chosen, width);
+        DrawRecipients(eligible, chosen, layout.Width);
         ImGuiHelpers.ScaledDummy(4f);
-
-        var stats = Stats();
-        var selected = stats.FirstOrDefault(s => s.Id == selectedStatId);
-        if (selected.Id == null) selectedStatId = null;
-
-        Label("RollRequest.Stat", labelWidth);
-        ImGui.SetNextItemWidth(fieldWidth);
-        if (ImGui.BeginCombo("##roll_request_stat", selected.Name ?? Loc.Get("Dice.NoStat")))
-        {
-            DrawStatChoices(stats);
-            ImGui.EndCombo();
-        }
+        DrawStatCombo(layout);
 
         // En mode cible, chacun vise sa propre valeur de stat : le MJ ne règle qu'un écart.
         var perPlayer = selectedStatId != null && session.ActiveTemplate is { StatResolution: StatResolution.Target };
-        if (perPlayer)
-        {
-            Label("RollRequest.Adjustment", labelWidth);
-            ImGui.SetNextItemWidth(fieldWidth);
-            if (ImGui.InputInt("##roll_request_adjust", ref adjustment))
-                adjustment = Math.Clamp(adjustment, -MaxBonus, MaxBonus);
-            Hint(chosen.Count == 1
-                ? string.Format(Loc.Get("RollRequest.AdjustPreviewFmt"), chosen[0].Name, TargetOf(chosen[0]))
-                : Loc.Get("RollRequest.HintAdjust"), width);
-        }
-        else
-        {
-            Label("RollRequest.Threshold", labelWidth);
-            ImGui.SetNextItemWidth(fieldWidth);
-            ImGui.InputInt("##roll_request_threshold", ref threshold);
-            Hint(Loc.Get(session.ActiveTemplate?.RollLowerIsBetter == true ? "RollRequest.HintLower" : "RollRequest.HintHigher"), width);
-        }
+        DrawTarget(chosen, perPlayer, layout);
 
-        Label("RollRequest.Dice", labelWidth);
-        edge = Edges[SegmentedControl.Draw("roll_request_edge", edgeLabels, Math.Max(0, Array.IndexOf(Edges, edge)), fieldWidth)];
+        Label("RollRequest.Dice", layout.Label);
+        edge = Edges[SegmentedControl.Draw("roll_request_edge", edgeLabels, Math.Max(0, Array.IndexOf(Edges, edge)), layout.Field)];
 
         // Face à un seuil fixé par le MJ en mode cible, un bonus ne changerait rien : l'ajustement le remplace.
         if (!perPlayer)
         {
-            Label("RollRequest.Bonus", labelWidth);
-            ImGui.SetNextItemWidth(fieldWidth);
+            Label("RollRequest.Bonus", layout.Label);
+            ImGui.SetNextItemWidth(layout.Field);
             if (ImGui.InputInt("##roll_request_bonus", ref bonus))
                 bonus = Math.Clamp(bonus, -MaxBonus, MaxBonus);
         }
@@ -186,7 +163,44 @@ public sealed class RollRequestWindow : MasterEventWindowBase
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("RollRequest.HiddenHint"));
 
         ImGuiHelpers.ScaledDummy(6f);
+        DrawActions(chosen, perPlayer, layout.Width);
+    }
 
+    private void DrawStatCombo(Layout layout)
+    {
+        var stats = Stats();
+        var selected = stats.FirstOrDefault(s => s.Id == selectedStatId);
+        if (selected.Id == null) selectedStatId = null;
+
+        Label("RollRequest.Stat", layout.Label);
+        ImGui.SetNextItemWidth(layout.Field);
+        if (!ImGui.BeginCombo("##roll_request_stat", selected.Name ?? Loc.Get("Dice.NoStat"))) return;
+        DrawStatChoices(stats);
+        ImGui.EndCombo();
+    }
+
+    private void DrawTarget(List<PlayerData> chosen, bool perPlayer, Layout layout)
+    {
+        if (perPlayer)
+        {
+            Label("RollRequest.Adjustment", layout.Label);
+            ImGui.SetNextItemWidth(layout.Field);
+            if (ImGui.InputInt("##roll_request_adjust", ref adjustment))
+                adjustment = Math.Clamp(adjustment, -MaxBonus, MaxBonus);
+            Hint(chosen.Count == 1
+                ? string.Format(Loc.Get("RollRequest.AdjustPreviewFmt"), chosen[0].Name, TargetOf(chosen[0]))
+                : Loc.Get("RollRequest.HintAdjust"), layout.Width);
+            return;
+        }
+
+        Label("RollRequest.Threshold", layout.Label);
+        ImGui.SetNextItemWidth(layout.Field);
+        ImGui.InputInt("##roll_request_threshold", ref threshold);
+        Hint(Loc.Get(session.ActiveTemplate?.RollLowerIsBetter == true ? "RollRequest.HintLower" : "RollRequest.HintHigher"), layout.Width);
+    }
+
+    private void DrawActions(List<PlayerData> chosen, bool perPlayer, float width)
+    {
         var connected = session.IsConnected;
         var send = Loc.Get("RollRequest.Send");
         var cancel = Loc.Get("Gm.Cancel");
@@ -195,17 +209,7 @@ public sealed class RollRequestWindow : MasterEventWindowBase
         using (ImRaii.Disabled(!connected || chosen.Count == 0))
         {
             if (Buttons.Primary(send + "##roll_request_send", Math.Max(sendWidth, Buttons.PrimaryWidth(send))))
-            {
-                var ask = new RollAsk(selectedStatId, perPlayer ? adjustment : threshold, hidden, edge,
-                    perPlayer ? 0 : bonus, perPlayer);
-                if (sceneActions.RequestRolls(chosen.Select(p => p.Hash).ToList(), ask).Ok)
-                {
-                    // Avantage et bonus tiennent à la situation : la demande suivante repart sans.
-                    edge = null;
-                    bonus = 0;
-                    IsOpen = false;
-                }
-            }
+                Send(chosen, perPlayer);
         }
 
         ImGui.SameLine();
@@ -214,6 +218,18 @@ public sealed class RollRequestWindow : MasterEventWindowBase
 
         if (!connected)
             ImGui.TextColored(MasterEventTheme.TextDim, Loc.Get("RollRequest.Offline"));
+    }
+
+    private void Send(List<PlayerData> chosen, bool perPlayer)
+    {
+        var ask = new RollAsk(selectedStatId, perPlayer ? adjustment : threshold, hidden, edge,
+            perPlayer ? 0 : bonus, perPlayer);
+        if (!sceneActions.RequestRolls(chosen.Select(p => p.Hash).ToList(), ask).Ok) return;
+
+        // Avantage et bonus tiennent à la situation : la demande suivante repart sans.
+        edge = null;
+        bonus = 0;
+        IsOpen = false;
     }
 
     private int TargetOf(PlayerData player) =>
