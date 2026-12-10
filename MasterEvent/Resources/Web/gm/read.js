@@ -1,4 +1,4 @@
-import { ATTITUDES, HEX_COLOR, KIND_MARKER, KIND_NPC, KIND_PLAYER, LINK_STATES, OPS, PERCENT, ROLLS_MAX, WAYMARKS } from './constants.js';
+import { ATTITUDES, CALLS_MAX, CALL_STATES, CALL_VERBS, HEX_COLOR, KIND_MARKER, KIND_NPC, KIND_PLAYER, LINK_STATES, OPS, PERCENT, ROLLS_MAX, WAYMARKS } from './constants.js';
 import { flag, int, list, num, obj, opt, str, yes } from './util.js';
 
 const attitude = x => (ATTITUDES.has(x) ? x : 'neutral');
@@ -127,6 +127,19 @@ const readRoll = r => ({
   at: num(r.at),
 });
 
+const readCall = c => ({
+  id: str(c.id),
+  title: str(c.title),
+  summary: str(c.summary),
+  conditions: opt(c.conditions),
+  entries: list(c.entries).map(obj).map(e => ({
+    name: str(e.name),
+    state: CALL_STATES.has(e.state) ? e.state : 'waiting',
+    text: str(e.text),
+  })),
+  verbs: list(c.verbs).filter(v => Object.hasOwn(CALL_VERBS, v)),
+});
+
 export function readState(m) {
   const ambiance = obj(m.ambiance);
   const primary = m.primary ? obj(m.primary) : null;
@@ -148,6 +161,7 @@ export function readState(m) {
     turn: readTurn(m.turn ? obj(m.turn) : null),
     pending: list(m.pending).map(obj).map(readPendingGroup).filter(g => g.members.length > 0),
     rolls: list(m.rolls).slice(0, ROLLS_MAX).map(obj).map(readRoll),
+    calls: list(m.calls).slice(0, CALLS_MAX).map(obj).map(readCall).filter(c => c.id !== ''),
     ambiance: { weather: opt(ambiance.weather), time: opt(ambiance.time) },
   };
 }

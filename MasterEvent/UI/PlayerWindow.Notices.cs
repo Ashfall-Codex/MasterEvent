@@ -50,18 +50,20 @@ public sealed partial class PlayerWindow
 
     private void DrawRollRequestNotice(RollRequest request)
     {
-        var text = request.StatId == null && !request.StatMissing
-            ? string.Format(Loc.Get("PlayerView.RollRequestNoStatFmt"), request.Threshold)
-            : string.Format(Loc.Get("RollRequest.Banner"), request.StatName, request.Threshold);
+        var text = RollRequestText.Banner(request);
 
         var details = new List<string>();
         if (request.StatMissing)
             details.Add(string.Format(Loc.Get("PlayerView.RollMissingStatFmt"), request.StatName));
-        // Seuil fixé par le MJ en mode cible : le dé brut s'y compare, la valeur de la stat ne compte plus.
-        if (request.StatId != null && session.ActiveTemplate is { StatResolution: StatResolution.Target })
-            details.Add(Loc.Get("PlayerView.RollHintTarget"));
-        if (session.ActiveTemplate is { RollLowerIsBetter: true })
-            details.Add(Loc.Get("RollRequest.HintLower"));
+        if (request.Threshold != null)
+        {
+            // Seuil fixé par le MJ en mode cible : le dé brut s'y compare, la valeur de la stat ne compte plus.
+            if (request.StatId != null && session.ActiveTemplate is { StatResolution: StatResolution.Target })
+                details.Add(Loc.Get("PlayerView.RollHintTarget"));
+            if (session.ActiveTemplate is { RollLowerIsBetter: true })
+                details.Add(Loc.Get("RollRequest.HintLower"));
+        }
+        details.AddRange(RollRequestText.Conditions(request));
 
         if (LayoutControls.DrawNotice(text, MasterEventTheme.AccentText, FontAwesomeIcon.Dice,
                 new LayoutControls.NoticeAction("roll_dismiss", Label: Loc.Get("RollRequest.Dismiss")),

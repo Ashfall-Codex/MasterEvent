@@ -175,7 +175,7 @@ public sealed class SetupAssistantWindow : MasterEventWindowBase
         }
         else
         {
-            ImGui.Checkbox(Loc.Get("Rgpd.Consent.Checkbox"), ref rgpdCheckboxAccepted);
+            ThemedCheckbox.Draw(Loc.Get("Rgpd.Consent.Checkbox"), ref rgpdCheckboxAccepted);
 
             ImGuiHelpers.ScaledDummy(4f);
 
@@ -444,11 +444,11 @@ public sealed class SetupAssistantWindow : MasterEventWindowBase
                 ImGuiHelpers.ScaledDummy(2f);
 
                 var tplShield = creatingTemplate.ShowShield;
-                if (ImGui.Checkbox(Loc.Get("Config.ShowShield") + "##setup_shield", ref tplShield))
+                if (ThemedCheckbox.Draw(Loc.Get("Config.ShowShield") + "##setup_shield", ref tplShield))
                     creatingTemplate.ShowShield = tplShield;
                 ImGui.SameLine();
                 var showMp = creatingTemplate.ShowMpBar;
-                if (ImGui.Checkbox(Loc.Get("Config.ShowMpBar") + "##setup_mp_toggle", ref showMp))
+                if (ThemedCheckbox.Draw(Loc.Get("Config.ShowMpBar") + "##setup_mp_toggle", ref showMp))
                     creatingTemplate.ShowMpBar = showMp;
 
                 ImGuiHelpers.ScaledDummy(2f);

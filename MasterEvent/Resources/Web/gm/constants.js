@@ -47,7 +47,14 @@ export const OP_ROLL_REQUEST = 'rollRequest';
 export const OP_ADMIT = 'admit';
 export const OP_DENY = 'deny';
 export const OP_ANNOUNCE = 'announce';
-export const OPS = [OP_TURN_START, OP_TURN_END, OP_NEXT_ROUND, OP_SET_ACTED, OP_VITALS, OP_ROLL, OP_ROLL_REQUEST, OP_ADMIT, OP_DENY, OP_ANNOUNCE];
+export const OP_ROLL_CALL = 'rollCall';
+export const OPS = [OP_TURN_START, OP_TURN_END, OP_NEXT_ROUND, OP_SET_ACTED, OP_VITALS, OP_ROLL, OP_ROLL_REQUEST, OP_ADMIT, OP_DENY, OP_ANNOUNCE, OP_ROLL_CALL];
+// Suivi des demandes de jet : autant que le plugin en garde (SessionManager.MaxRollCalls).
+export const CALLS_MAX = 4;
+export const CALL_STATES = new Set(['waiting', 'declined', 'success', 'failure']);
+export const CALL_VERBS = Object.freeze({ repeat: 'RollCall.Repeat', withdraw: 'RollCall.Withdraw', reveal: 'RollCall.Reveal' });
+export const CALL_CLOSE = 'close';
+export const ACTION_CALL = 'call';
 
 // Le plugin abandonne une commande au bout de 2,5 s : ce que la page croit perdue ne s'exécute pas après.
 export const ANSWER_MS = 5000;

@@ -13,7 +13,8 @@ public sealed class PlayerRemoteBridge : RemoteBridgeBase<RemotePlayerState>
     private static readonly string[] GameStrings =
     [
         "Tactical.EndMyTurn", "Tactical.EndGroupTurn", "Tactical.MovementValue",
-        "RollRequest.Banner", "RollRequest.HintLower", "RollRequest.Dismiss",
+        "RollRequest.Banner", "RollRequest.BannerHidden", "RollRequest.HintLower", "RollRequest.Dismiss",
+        "RollRequest.Advantage", "RollRequest.Disadvantage", "RollRequest.BonusFmt", "RollRequest.MalusFmt",
         "Turns.Round", "Turns.Progress", "Turns.GroupUnnamed", "Turns.SubtitleFmt", "Turns.InitRoll",
         "Scene.OnField", "Scene.TurnOrder", "Scene.TheirTurn", "Scene.LobbyFmt", "Scene.OnlineFmt", "Sidebar.Scene",
         "Group.Players", "Group.CoGm", "Group.Connected", "Group.Disconnected", "Group.Gm",

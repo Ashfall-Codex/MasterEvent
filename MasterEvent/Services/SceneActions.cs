@@ -28,6 +28,33 @@ public enum SceneError
     Unnamed, UnknownStat, Empty, TooLong, BadArgs,
 }
 
+public static class RollCallVerbs
+{
+    public const string Repeat = "repeat";
+    public const string Withdraw = "withdraw";
+    public const string Reveal = "reveal";
+    public const string Close = "close";
+
+    /// Ce que le suivi d'une demande propose à l'instant, dans l'ordre des boutons. Fermer l'est toujours.
+    public static IReadOnlyList<string> For(SessionManager session, RollCall call)
+    {
+        var verbs = new List<string>();
+        var canSend = session.CanEdit && session.IsRelayConnected;
+        if (call.Unanswered > 0 && canSend) verbs.Add(Repeat);
+        if (call.AnyWaiting) verbs.Add(Withdraw);
+        if (call is { Hidden: true, Revealed: false, Answered: > 0 } && canSend) verbs.Add(Reveal);
+        return verbs;
+    }
+
+    public static string LabelKey(string verb) => verb switch
+    {
+        Repeat => "RollCall.Repeat",
+        Withdraw => "RollCall.Withdraw",
+        Reveal => "RollCall.Reveal",
+        _ => "RollCall.Close",
+    };
+}
+
 public readonly record struct SceneResult(SceneError Error, bool Changed)
 {
     public bool Ok => Error == SceneError.None;
@@ -288,6 +315,45 @@ public sealed class SceneActions(SessionManager session, NpcManager? npcs)
             return SceneResult.Fail(SceneError.UnknownStat);
 
         session.RequestRoll(player, stat, threshold);
+        return SceneResult.Done;
+    }
+
+    public SceneResult RequestRolls(IReadOnlyCollection<string> playerHashes, RollAsk ask)
+    {
+        if (!session.CanEdit) return SceneResult.Fail(SceneError.Forbidden);
+        if (!session.IsRelayConnected) return SceneResult.Fail(SceneError.Offline);
+
+        // En jeu, une demande à un absent se perd et laisse l'attente affichée.
+        var players = session.PartyMembers
+            .Where(p => playerHashes.Contains(p.Hash) && p.IsConnected && !p.IsGm && !IsSceneGmOrSelf(p.Hash))
+            .ToList();
+        if (players.Count == 0) return SceneResult.Fail(SceneError.Gone);
+
+        return session.RequestRolls(players, ask) != null ? SceneResult.Done : SceneResult.Fail(SceneError.Offline);
+    }
+
+    public SceneResult ActOnRollCall(string callId, string verb)
+    {
+        if (session.RollCalls.FirstOrDefault(c => c.Id == callId) is not { } call) return SceneResult.Fail(SceneError.Gone);
+
+        if (verb == RollCallVerbs.Close)
+        {
+            session.CloseRollCall(callId);
+            return SceneResult.Done;
+        }
+
+        if (verb is not (RollCallVerbs.Repeat or RollCallVerbs.Withdraw or RollCallVerbs.Reveal))
+            return SceneResult.Fail(SceneError.BadArgs);
+        if (!RollCallVerbs.For(session, call).Contains(verb))
+        {
+            if (verb != RollCallVerbs.Withdraw && !session.CanEdit) return SceneResult.Fail(SceneError.Forbidden);
+            if (verb != RollCallVerbs.Withdraw && !session.IsRelayConnected) return SceneResult.Fail(SceneError.Offline);
+            return SceneResult.Unchanged;
+        }
+
+        if (verb == RollCallVerbs.Repeat) session.RepeatRollCall(callId);
+        else if (verb == RollCallVerbs.Withdraw) session.CancelRollCall(callId);
+        else session.RevealRollCall(callId);
         return SceneResult.Done;
     }
 

@@ -1,6 +1,6 @@
-import { KEY_HIDDEN_ANNOUNCEMENT, LOCK, OP, PAGE_NOTICES_MAX, ROOM_VIEWS, SESSION_VIEWS, VIEW } from './constants.js';
+import { EDGE, KEY_HIDDEN_ANNOUNCEMENT, LOCK, OP, PAGE_NOTICES_MAX, ROOM_VIEWS, SESSION_VIEWS, VIEW } from './constants.js';
 import { can, locks } from './commands.js';
-import { $, ARIA_LABEL, control, el, forget, icon, load, save, setAttr, setBusy, setText, setTitle } from './dom.js';
+import { $, ARIA_LABEL, control, el, forget, icon, load, save, setAttr, setBusy, setText, setTitle, signed } from './dom.js';
 import { syncControls } from './rows.js';
 import { fmt, t } from './texts.js';
 
@@ -44,13 +44,18 @@ function noticeSpec(k, tone, text, details, action) {
 
 function requestNotice(s) {
   const r = s.request;
-  const text = r.statId == null && !r.missing
-    ? fmt('PlayerView.RollRequestNoStatFmt', r.threshold)
-    : fmt('RollRequest.Banner', r.statName, r.threshold);
+  const noStat = r.statId == null && !r.missing;
+  const hidden = r.threshold == null;
+  let text;
+  if (hidden) text = noStat ? t('PlayerView.RollRequestNoStatHidden') : fmt('RollRequest.BannerHidden', r.statName);
+  else text = noStat ? fmt('PlayerView.RollRequestNoStatFmt', r.threshold) : fmt('RollRequest.Banner', r.statName, r.threshold);
   const details = [];
   if (r.missing) details.push(fmt('PlayerView.RollMissingStatFmt', r.statName));
-  if (r.statId != null && s.display.statTarget) details.push(t('PlayerView.RollHintTarget'));
-  if (s.lowerIsBetter) details.push(t('RollRequest.HintLower'));
+  if (!hidden && r.statId != null && s.display.statTarget) details.push(t('PlayerView.RollHintTarget'));
+  if (!hidden && s.lowerIsBetter) details.push(t('RollRequest.HintLower'));
+  if (r.edge === EDGE.advantage) details.push(t('RollRequest.Advantage'));
+  if (r.edge === EDGE.disadvantage) details.push(t('RollRequest.Disadvantage'));
+  if (r.bonus !== 0) details.push(fmt(r.bonus > 0 ? 'RollRequest.BonusFmt' : 'RollRequest.MalusFmt', signed(r.bonus)));
   return noticeSpec('request', 'accent', text, details.join('\n'), {
     k: 'dismiss',
     make: () => control('btn btn-small', 'dismiss'),

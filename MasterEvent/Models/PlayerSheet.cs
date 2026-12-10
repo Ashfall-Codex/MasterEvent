@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MasterEvent.Models;
@@ -23,6 +24,11 @@ public class PlayerSheet
     [JsonIgnore]
     public string? StorageKey { get; set; }
 
+    // Champs écrits par d'autres outils (règles de progression d'Ashfall Connect) : conservés
+    // tels quels, sinon un enregistrement en jeu les effacerait.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
     public PlayerSheet DeepCopy()
     {
         return new PlayerSheet
@@ -36,6 +42,7 @@ public class PlayerSheet
             Stats = Stats?.Select(s => s.DeepCopy()).ToList(),
             Counters = Counters?.Select(c => c.DeepCopy()).ToList(),
             StorageKey = StorageKey,
+            ExtensionData = ExtensionData is null ? null : new Dictionary<string, JsonElement>(ExtensionData),
         };
     }
 

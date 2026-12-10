@@ -227,7 +227,9 @@ public sealed partial class GmWindow
     {
         // Copie : retirer un joueur du lobby modifie PartyMembers en pleine itération.
         var players = session.PartyMembers.Where(p => !p.IsGm || session.GmIsPlayer).ToList();
-        ListHeader.Draw(Loc.Get("Group.Players"), players.Count > 0 ? players.Count.ToString() : null);
+        ListHeader.Draw(Loc.Get("Group.Players"), players.Count > 0 ? players.Count.ToString() : null,
+            CanAskRolls ? DrawAskAllButton : null, Buttons.IconWidth(FontAwesomeIcon.HandPointRight));
+        DrawSceneRollCalls();
 
         if (players.Count == 0)
         {
@@ -266,6 +268,16 @@ public sealed partial class GmWindow
             if (ActorRow.Draw(row, session.HpMode))
                 SelectScene(SceneSelection.Player, player: player.Hash);
         }
+    }
+
+    private bool CanAskRolls =>
+        session.CanEdit && session.IsConnected && session.PartyMembers.Any(p => !p.IsGm && p.IsConnected);
+
+    // La main demande un jet, ici comme dans la barre ; les dés lancent le sien.
+    private void DrawAskAllButton()
+    {
+        if (Buttons.QuietIcon(FontAwesomeIcon.HandPointRight, "scene_ask_all", Loc.Get("Group.AskRollAll")))
+            RollRequestWindowRef?.OpenForAll();
     }
 
     private void DrawSceneTerrain(bool npcAvailable)

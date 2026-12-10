@@ -7,6 +7,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using MasterEvent.Localization;
 using MasterEvent.Models;
+using MasterEvent.Services;
 using MasterEvent.UI.Components;
 
 namespace MasterEvent.UI;
@@ -159,9 +160,7 @@ public sealed partial class PlayerWindow
         var request = IsInRoom(viewState) ? session.PendingRollRequest : null;
         var targetMode = session.ActiveTemplate is { StatResolution: StatResolution.Target };
         var highlighted = request != null && !targetMode ? request.StatId : null;
-        var highlightTooltip = request != null
-            ? string.Format(Loc.Get("PlayerView.RequestedTileFmt"), request.Threshold)
-            : null;
+        var highlightTooltip = request != null ? RollRequestText.Tile(request) : null;
 
         ImGui.PushID("player_stats");
         if (stats.Count > VitalsControls.StatFilterThreshold)
@@ -182,7 +181,8 @@ public sealed partial class PlayerWindow
         else
             StatGrid.Draw(shown, LayoutControls.CardContentWidth,
                 stat => RollOnce(() => session.RollDiceForPlayer(session.LocalPlayerHash, stat.Id)),
-                highlighted, highlightTooltip, local.TempModifier);
+                highlighted, highlightTooltip, local.TempModifier, () => FreeRollPopup.Open(FreeRollId));
+        FreeRollPopup.Draw(FreeRollId, configuration, roll => RollOnce(() => session.RollFree(roll, asGm: false)));
         ImGui.PopID();
     }
 
@@ -194,6 +194,14 @@ public sealed partial class PlayerWindow
         ImGui.TextColored(MasterEventTheme.TextSecondary, Loc.Get("PlayerView.LastRoll"));
         ImGui.SameLine();
         ImGui.TextColored(MasterEventTheme.TextStrong, roll.Total.ToString());
+
+        if (roll.IsFree)
+        {
+            var free = FreeDice.Describe(roll.DiceFormula!, roll.Keep, roll.IndividualRolls, roll.TempModifier ?? 0, roll.Total);
+            SameLineIfFits(free);
+            ImGui.TextColored(MasterEventTheme.MutedTextColor, free);
+            return;
+        }
 
         var parts = new List<string>();
         if (roll.StatName != null)

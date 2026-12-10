@@ -1,5 +1,5 @@
 import {
-  ATTITUDES, ENTRY_KINDS, HEX_COLOR, HOLD, HOLDS, KIND, LINK, LINK_STATES, OPS, PERCENT, REJECTIONS, ROLLS_MAX, VIEW, VIEWS,
+  ATTITUDES, EDGES, ENTRY_KINDS, HEX_COLOR, HOLD, HOLDS, KIND, LINK, LINK_STATES, OPS, PERCENT, REJECTIONS, ROLLS_MAX, VIEW, VIEWS,
   WAYMARKS,
 } from './constants.js';
 
@@ -114,8 +114,10 @@ function readRequest(request) {
   return {
     statId: opt(request.statId),
     statName: str(request.statName),
-    threshold: int(request.threshold),
+    threshold: maybeInt(request.threshold),
     missing: yes(request.missing),
+    edge: EDGES.has(request.edge) ? request.edge : null,
+    bonus: int(request.bonus),
   };
 }
 

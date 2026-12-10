@@ -5,6 +5,7 @@ import { $, ARIA_LABEL, setCount, setText } from './dom.js';
 import { t } from './i18n.js';
 import { renderField, renderNotes, renderPlayers, renderRolls, renderTurn } from './lists.js';
 import { closeMenu, renderMenu } from './menu.js';
+import { renderCalls } from './calls.js';
 import { renderPending, visiblePending } from './pending.js';
 import { renderActions } from './primary.js';
 import { forceRebuild } from './reconcile.js';
@@ -91,6 +92,7 @@ export function render() {
   renderPlayers(current);
   renderField(current);
   renderPending(current);
+  renderCalls(current);
   renderRolls(current);
   renderNotes();
   renderDetail(current);

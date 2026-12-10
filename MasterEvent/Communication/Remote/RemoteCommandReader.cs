@@ -80,6 +80,9 @@ public static class RemoteCommandReader
                                          && read.Int("threshold", -MaxPoints, MaxPoints, out var threshold)
                     ? head with { Player = player, Stat = asked, Threshold = threshold }
                     : null,
+                RemoteOps.RollCall => read.Str("ref", out var call) && read.Str("kind", out var verb)
+                    ? head with { Ref = call, Kind = verb }
+                    : null,
                 RemoteOps.Admit => read.Str("hash", out var admitted) ? head with { Hash = admitted } : null,
                 RemoteOps.Deny => ReadDeny(read, head),
                 RemoteOps.Announce => read.Text("text", out var text) ? head with { Text = text } : null,

@@ -118,9 +118,11 @@ public static class RemoteOps
     public const string Admit = "admit";
     public const string Deny = "deny";
     public const string Announce = "announce";
+    // ref : RemoteRollCall.Id ; kind : « repeat », « withdraw », « reveal » ou « close » (RollCallVerbs).
+    public const string RollCall = "rollCall";
 
     public static readonly IReadOnlyList<string> All =
-        [TurnStart, TurnEnd, TurnNextRound, TurnSetActed, Vitals, Roll, RollRequest, Admit, Deny, Announce];
+        [TurnStart, TurnEnd, TurnNextRound, TurnSetActed, Vitals, Roll, RollRequest, Admit, Deny, Announce, RollCall];
 
     // Page joueur, servie par son propre serveur (RemotePlayerMessages.cs). Absentes de All : la page MJ les
     // lit puis les refuse « forbidden », comme le serveur joueur refuse celles du MJ.
@@ -215,8 +217,17 @@ public sealed record RemoteState
     public RemoteTurn? Turn { get; init; }
     public IReadOnlyList<RemotePendingGroup> Pending { get; init; } = [];
     public IReadOnlyList<RemoteRoll> Rolls { get; init; } = [];
+    public IReadOnlyList<RemoteRollCall> Calls { get; init; } = [];
     public RemoteAmbiance Ambiance { get; init; } = new();
 }
+
+// Suivi d'une demande de jet, textes déjà composés comme dans l'onglet Scène (RollCallText).
+// Verbs : les gestes offerts à l'instant, parmi ceux de l'op rollCall hors « close », toujours possible.
+public sealed record RemoteRollCall(string Id, string Title, string Summary, string? Conditions,
+    IReadOnlyList<RemoteRollCallEntry> Entries, IReadOnlyList<string> Verbs);
+
+// State : « waiting », « declined », « success » ou « failure ».
+public sealed record RemoteRollCallEntry(string Name, string State, string Text);
 
 // State : « offline », « reconnecting », « serverOnly » ou « inSession » (RelayLinkState).
 // Suspended : relais coupé volontairement en instance ; la page, elle, reste vivante.

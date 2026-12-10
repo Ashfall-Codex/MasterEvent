@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MasterEvent.Communication.Remote;
+using MasterEvent.Localization;
 using MasterEvent.Models;
 using MasterEvent.Services.Npc;
 
@@ -48,6 +50,7 @@ public sealed class GmSnapshotBuilder
             Turn = gmAccess ? BuildTurn() : null,
             Pending = gmAccess && (session.IsGm || session.IsPromoted) ? BuildPending() : [],
             Rolls = RemoteSnapshotParts.Rolls(session),
+            Calls = gmAccess ? BuildCalls() : [],
             Ambiance = gmAccess ? BuildAmbiance() : new RemoteAmbiance(),
         };
     }
@@ -225,6 +228,19 @@ public sealed class GmSnapshotBuilder
     }
 
     // Regroupement de GmWindow.DrawPendingRequests : une décision par sous-groupe, dans l'ordre d'arrivée.
+    private IReadOnlyList<RemoteRollCall> BuildCalls() => session.RollCalls.Select(call => new RemoteRollCall(
+        call.Id, RollCallText.Title(call), RollCallText.Summary(call),
+        RollCallText.Conditions(call) is { Length: > 0 } conditions ? conditions : null,
+        call.Entries.Select(e => new RemoteRollCallEntry(e.Name, CallState(e), RollCallText.Entry(call, e))).ToList(),
+        RollCallVerbs.For(session, call))).ToList();
+
+    private static string CallState(RollCallEntry entry) => entry.State switch
+    {
+        RollCallState.Answered => entry.Success == true ? "success" : "failure",
+        RollCallState.Declined => "declined",
+        _ => "waiting",
+    };
+
     private IReadOnlyList<RemotePendingGroup> BuildPending()
     {
         var pending = session.PendingMembers;

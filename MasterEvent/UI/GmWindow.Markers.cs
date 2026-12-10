@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -20,14 +21,21 @@ public sealed partial class GmWindow
         return count;
     }
 
-    /// <summary>
-    /// Jet libre du MJ, pour une réaction de figurant ou un test hors décor. Sans lui, le
-    /// seul moyen de lancer un dé côté MJ était de passer par un marqueur, ou d'ouvrir la
-    /// fenêtre joueur. Les tuiles sont celles du modèle actif, avec leur valeur par défaut.
-    /// </summary>
+    private const string GmFreeRollId = "##gm_free_roll_popup";
+
+    // Jet libre du MJ. S'il joue un personnage, il lance avec sa fiche et sous son nom ; sinon c'est un
+    // figurant ou un test hors décor, aux valeurs par défaut du modèle.
     private void DrawGmFreeRoll()
     {
+        var me = session.PartyMembers.FirstOrDefault(p => p.Hash == session.LocalPlayerHash);
+        var own = me is { Stats.Count: > 0 } && (!me.IsGm || session.GmIsPlayer) ? me : null;
+
         ImGui.TextColored(MasterEventTheme.AccentText, Loc.Get("Dice.GmFreeRoll"));
+        if (own != null)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(MasterEventTheme.TextDim, own.Name);
+        }
         ImGuiHelpers.ScaledDummy(2f);
 
         var rollerName = Loc.Get("Gm.Title");
@@ -37,30 +45,33 @@ public sealed partial class GmWindow
         var tileSize = (availWidth - spacing * (columns - 1)) / columns;
         var tileH = tileSize * 0.62f;
 
-        DiceControls.DrawDiceTile(Loc.Get("Dice.NoStat"), null, "gm_roll_simple", tileSize, tileH,
-            () => session.RollDiceRaw(rollerName, null, 0));
+        DiceControls.DrawDiceTile(Loc.Get("Dice.NoStat"), null, "gm_roll_simple", tileSize, tileH, () =>
+        {
+            if (own != null) session.RollDiceForPlayer(own.Hash);
+            else session.RollDiceRaw(rollerName, null, 0);
+        });
 
-        var definitions = session.ActiveTemplate?.StatDefinitions;
-        if (definitions == null) return;
-
+        var stats = own?.Stats ?? (session.ActiveTemplate?.StatDefinitions ?? [])
+            .Select(d => new StatValue { Id = d.Id, Name = d.Name, Modifier = d.DefaultValue })
+            .ToList();
         var idx = 1;
-        foreach (var definition in definitions)
+        foreach (var stat in stats)
         {
             if (idx % columns != 0)
                 ImGui.SameLine();
 
-            // RollDiceRaw attend des valeurs, pas des définitions : la valeur par défaut
-            // du modèle sert de modificateur, ce qui est le comportement voulu pour un figurant.
-            var stats = new List<StatValue>
+            DiceControls.DrawDiceTile(stat.Name, StatDisplay.Stat(stat.Modifier), "gm_roll_" + stat.Id, tileSize, tileH, () =>
             {
-                new() { Id = definition.Id, Name = definition.Name, Modifier = definition.DefaultValue },
-            };
-            var statId = definition.Id;
-            var modStr = StatDisplay.Stat(definition.DefaultValue);
-
-            DiceControls.DrawDiceTile(definition.Name, modStr, "gm_roll_" + statId, tileSize, tileH,
-                () => session.RollDiceRaw(rollerName, stats, 0, statId));
+                if (own != null) session.RollDiceForPlayer(own.Hash, stat.Id);
+                else session.RollDiceRaw(rollerName, [stat], 0, stat.Id);
+            });
             idx++;
         }
+
+        if (idx % columns != 0)
+            ImGui.SameLine();
+        DiceControls.DrawDiceTile(Loc.Get("Dice.Other"), null, "gm_roll_other", tileSize, tileH,
+            () => FreeRollPopup.Open(GmFreeRollId));
+        FreeRollPopup.Draw(GmFreeRollId, configuration, roll => session.RollFree(roll, asGm: own == null));
     }
 }

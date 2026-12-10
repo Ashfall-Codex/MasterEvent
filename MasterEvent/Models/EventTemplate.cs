@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MasterEvent.Models;
@@ -53,6 +54,11 @@ public class EventTemplate
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsSubscription { get; set; }
 
+    // Champs écrits par d'autres outils (règles de progression d'Ashfall Connect) : conservés
+    // tels quels, sinon un enregistrement en jeu les effacerait.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
     public EventTemplate DeepCopy()
     {
         return new EventTemplate
@@ -83,6 +89,7 @@ public class EventTemplate
             SourceCode = SourceCode,
             SourceVersion = SourceVersion,
             IsSubscription = IsSubscription,
+            ExtensionData = ExtensionData is null ? null : new Dictionary<string, JsonElement>(ExtensionData),
         };
     }
 

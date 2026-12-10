@@ -171,7 +171,7 @@ public static class ActorRow
             {
                 ImGui.SetCursorScreenPos(at);
                 var value = acted;
-                if (ImGui.Checkbox("##acted", ref value))
+                if (ThemedCheckbox.Draw("##acted", ref value))
                     row.ToggleActed();
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("Scene.Acted"));
             }

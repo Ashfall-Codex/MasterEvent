@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using MasterEvent.Localization;
+using MasterEvent.Models;
+using MasterEvent.Services;
 namespace MasterEvent.UI.Components;
 
 public sealed class DiceRollOverlay
@@ -22,6 +24,10 @@ public sealed class DiceRollOverlay
     private int[] individualRolls = [];
     private int[] displayedNumbers = [];
     private DateTime[] lastTicks = [];
+
+    // Jet libre qui garde un seul dé : son indice, pour estomper les autres. -1 pour une somme.
+    private bool freeRoll;
+    private int keptIndex = -1;
 
     // Étapes d'animation des modificateurs (max 2 : stat puis temp)
     private readonly (int value, int runningTotal, bool isTemp)[] modSteps = new (int, int, bool)[2];
@@ -148,12 +154,17 @@ public sealed class DiceRollOverlay
     // critSuccess/critFailure = seuils configurés par le template
     public void Show(string roller, int result, int max, int raw, int statMod = 0, int tempMod = 0, string? stat = null, int[]? rolls = null,
         int critSuccess = 0, int critFailure = 0, bool lowerIsBetter = false,
-        int? target = null, bool? success = null)
+        int? target = null, bool? success = null, int[]? edgeRolls = null)
     {
+        // Avantage : les deux jets prennent la place des dés, celui écarté s'estompe comme dans un jet libre.
+        if (edgeRolls is { Length: 2 }) rolls = edgeRolls;
+
         // Si une animation précédente avait un message en attente, l'afficher maintenant
         FlushPending();
 
         rollerName = roller;
+        freeRoll = false;
+        keptIndex = -1;
         finalResult = result;
         diceMax = max;
         rawRoll = raw;
@@ -183,6 +194,7 @@ public sealed class DiceRollOverlay
             displayedNumbers = [];
             lastTicks = [];
         }
+        if (edgeRolls is { Length: 2 }) keptIndex = Array.IndexOf(edgeRolls, raw);
 
         // Construire la liste des étapes de modificateur
         modStepCount = 0;
@@ -204,6 +216,17 @@ public sealed class DiceRollOverlay
         // elapsed est également multiplié par SpeedMultiplier dans Draw() pour rester cohérent.
         var speed = SpeedMultiplier > 0 ? SpeedMultiplier : 1f;
         animEnd = animStart.AddSeconds(totalNominal / speed);
+    }
+
+    // Pas de critique du modèle : ses seuils visent son propre dé. Restent le maximum et le 1 naturels.
+    public void ShowFree(DiceResult result)
+    {
+        var keep = DiceKeep.Normalize(result.Keep);
+        Show(result.RollerName, result.Total, result.DiceMax, result.RawRoll, 0, result.TempModifier ?? 0,
+            FreeDice.Label(result.DiceFormula ?? "?", keep, 0), result.IndividualRolls);
+        freeRoll = true;
+        if (keep != DiceKeep.Sum && result.IndividualRolls is { Length: > 1 } rolls)
+            keptIndex = Array.IndexOf(rolls, result.RawRoll);
     }
 
     public void Draw()
@@ -374,11 +397,15 @@ public sealed class DiceRollOverlay
             // Texte de sommation multi-dés (ex: "14 + 13")
             if (diceCount > 1 && elapsed < StepsStart + 0.5f)
             {
-                var breakdownParts = new string[Math.Min(individualRolls.Length, diceCount)];
-                for (var d = 0; d < breakdownParts.Length; d++)
-                    breakdownParts[d] = individualRolls[d].ToString();
-                var breakdownText = string.Join(" + ", breakdownParts);
-                if (individualRolls.Length > diceCount) breakdownText += " + ...";
+                var shown = Math.Min(individualRolls.Length, diceCount);
+                var separator = keptIndex >= 0 ? ", " : " + ";
+                var pieces = new List<(string Text, bool Dimmed)>();
+                for (var d = 0; d < shown; d++)
+                {
+                    if (d > 0) pieces.Add((separator, false));
+                    pieces.Add((individualRolls[d].ToString(), keptIndex >= 0 && d != keptIndex));
+                }
+                if (individualRolls.Length > diceCount) pieces.Add((separator + "...", false));
 
                 var breakdownFade = elapsed >= StepsStart ? 1f - (elapsed - StepsStart) / 0.5f : 1f;
                 breakdownFade = Math.Clamp(breakdownFade, 0f, 1f);
@@ -387,12 +414,18 @@ public sealed class DiceRollOverlay
                 {
                     var bFont = ImGui.GetFont();
                     var bFontSize = bFont.FontSize * 0.3f;
-                    var bSize = ImGui.CalcTextSize(breakdownText) * 0.3f;
-                    var bPos = new Vector2(numberCenter.X - bSize.X / 2f, numberCenter.Y + viewportSize.Y * 0.04f);
-                    dl.AddText(bFont, bFontSize, bPos + new Vector2(1f, 1f),
-                        ImGui.GetColorU32(new Vector4(0f, 0f, 0f, alpha * breakdownFade * 0.6f)), breakdownText);
-                    dl.AddText(bFont, bFontSize, bPos,
-                        ImGui.GetColorU32(new Vector4(0.75f, 0.70f, 0.60f, alpha * breakdownFade * 0.9f)), breakdownText);
+                    var bWidth = 0f;
+                    foreach (var piece in pieces) bWidth += ImGui.CalcTextSize(piece.Text).X * 0.3f;
+                    var bPos = new Vector2(numberCenter.X - bWidth / 2f, numberCenter.Y + viewportSize.Y * 0.04f);
+                    foreach (var (text, dimmed) in pieces)
+                    {
+                        var weight = dimmed ? 0.35f : 1f;
+                        dl.AddText(bFont, bFontSize, bPos + new Vector2(1f, 1f),
+                            ImGui.GetColorU32(new Vector4(0f, 0f, 0f, alpha * breakdownFade * 0.6f * weight)), text);
+                        dl.AddText(bFont, bFontSize, bPos,
+                            ImGui.GetColorU32(new Vector4(0.75f, 0.70f, 0.60f, alpha * breakdownFade * 0.9f * weight)), text);
+                        bPos.X += ImGui.CalcTextSize(text).X * 0.3f;
+                    }
                 }
             }
 
@@ -423,6 +456,7 @@ public sealed class DiceRollOverlay
                 var modSign = value > 0 ? $"+{value}" : value.ToString();
                 var modLabel = (isTemp, value >= 0) switch
                 {
+                    _ when freeRoll => Loc.Get(value >= 0 ? "Dice.FreeBonus" : "Dice.FreeMalus"),
                     (false, _) => statName ?? "Stat",
                     (true, true) => "Bonus temp.",
                     _ => "Malus temp.",
@@ -575,7 +609,7 @@ public sealed class DiceRollOverlay
             // Multi-dés : chaque dé a son propre tick décalé
             if (diceCount > 1)
             {
-                var facesPerDie = individualRolls.Length > 0 ? diceMax / individualRolls.Length : diceMax;
+                var facesPerDie = individualRolls.Length > 0 && keptIndex < 0 ? diceMax / individualRolls.Length : diceMax;
                 if (facesPerDie < 2) facesPerDie = diceMax;
                 for (var d = 0; d < diceCount; d++)
                 {

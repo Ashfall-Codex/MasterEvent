@@ -63,7 +63,8 @@ public sealed class PlayerSnapshotBuilder
             LowerIsBetter = session.ActiveTemplate?.RollLowerIsBetter ?? false,
             Primary = BuildPrimary(session.ResolvePlayerPrimary(instance)),
             Request = inRoom && session.PendingRollRequest is { } request
-                ? new RemotePlayerRequest(request.StatId, request.StatName, request.Threshold, request.StatMissing)
+                ? new RemotePlayerRequest(request.StatId, request.StatName, request.Threshold, request.StatMissing,
+                    request.Edge, request.Bonus)
                 : null,
             Announcement = announcement,
             AnnouncementId = announcement != null ? session.GmAnnouncementSerial : null,

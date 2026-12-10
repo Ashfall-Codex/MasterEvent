@@ -137,7 +137,7 @@ public sealed partial class GmWindow
 
         ImGui.SameLine();
         var held = npc.EmoteHeld;
-        if (ImGui.Checkbox(Loc.Get("Npc.EmoteHold") + "##npc_emote_hold", ref held))
+        if (ThemedCheckbox.Draw(Loc.Get("Npc.EmoteHold") + "##npc_emote_hold", ref held))
         {
             npc.SetEmote(npc.EmoteId, held);
             npcManager.NotifyChanged();
@@ -839,7 +839,7 @@ public sealed partial class GmWindow
             var bossLabel = Loc.Get("Marker.Boss");
             var bossWidth = ImGui.CalcTextSize(bossLabel).X + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X;
             ImGui.SameLine(ImGui.GetContentRegionAvail().X - bossWidth + ImGui.GetCursorPosX() - 4f * scale);
-            if (ImGui.Checkbox(bossLabel + "##boss", ref boss))
+            if (ThemedCheckbox.Draw(bossLabel + "##boss", ref boss))
                 npc.IsBoss = boss;
 
             DrawNpcModStatus(npc);
