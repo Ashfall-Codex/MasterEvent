@@ -22,6 +22,7 @@ public sealed partial class GmWindow
     }
 
     private const string GmFreeRollId = "##gm_free_roll_popup";
+    private int diceTab;
 
     // Jet libre du MJ. S'il joue un personnage, il lance avec sa fiche et sous son nom ; sinon c'est un
     // figurant ou un test hors décor, aux valeurs par défaut du modèle.

@@ -952,6 +952,9 @@ Désactivez pour rester connecté en instance.</value>
   <data name="Dice.Total" xml:space="preserve">
     <value>Total</value>
   </data>
+  <data name="Dice.HistoryTab" xml:space="preserve">
+    <value>Historique</value>
+  </data>
   <data name="Dice.History" xml:space="preserve">
     <value>Historique des jets</value>
   </data>
@@ -1014,6 +1017,15 @@ Désactivez pour rester connecté en instance.</value>
   </data>
   <data name="Models.CritFailurePreviewLow" xml:space="preserve">
     <value>Un r&#233;sultat de {0} ou plus compte comme un &#233;chec critique.</value>
+  </data>
+  <data name="Models.CritNatural" xml:space="preserve">
+    <value>Un critique ignore les bonus et malus</value>
+  </data>
+  <data name="Models.CritNaturalHint" xml:space="preserve">
+    <value>Sur une réussite ou un échec critique, le résultat reste celui du dé : ni la stat ni les bonus et malus ne s'y ajoutent.</value>
+  </data>
+  <data name="Models.CritNaturalTargetHint" xml:space="preserve">
+    <value>En mode Seuil, le résultat est déjà le dé seul.</value>
   </data>
   <data name="Models.CritSuccessDefault" xml:space="preserve">
     <value>Avec la valeur 0, seul le r&#233;sultat maximum du d&#233; est consid&#233;r&#233; comme une r&#233;ussite critique.</value>

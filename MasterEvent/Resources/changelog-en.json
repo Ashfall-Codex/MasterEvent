@@ -35,7 +35,8 @@
           "icon": "IdCard",
           "items": [
             "Your stats no longer go back to their default values when you join a session. Until now you had to apply your sheet again: it is now kept and sent to the GM.",
-            "The progression rules and the point allocation saved by Ashfall Connect are no longer lost when the plugin saves a template or a sheet again."
+            "The progression rules and the point allocation saved by Ashfall Connect are no longer lost when the plugin saves a template or a sheet again.",
+            "A template can decide that a critical success or failure keeps the result of the die alone, without the stat or any bonus or penalty. The option sits in the template's roll rules, under the critical thresholds. The player who rolls needs this update for their roll to follow it."
           ]
         },
         {
@@ -43,7 +44,10 @@
           "icon": "Wrench",
           "items": [
             "A player who gets back to their lobby after restarting the game no longer believes they are the GM of the session.",
-            "Checkboxes have an outline and fill in once ticked: their state is easier to read."
+            "Checkboxes have an outline and fill in once ticked: their state is easier to read.",
+            "A marker placed in the middle of a fight joins the turn order under its full name instead of its first letter. Renamed during the fight, it is renamed in the turn order too.",
+            "A marker removed from the field in the middle of a fight leaves the turn order too.",
+            "The roll history has its own tab in the dice window, and its lines are no longer cut off. The latest roll stays visible under the dice."
           ]
         }
       ]

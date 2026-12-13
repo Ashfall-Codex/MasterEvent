@@ -142,9 +142,20 @@ public static partial class DiceControls
             new Vector2(centerX - width * scale / 2f, y), ImGui.GetColorU32(color), shown);
     }
 
-    // Séparateur, titre et derniers jets. Le nombre d'entrées et le bouton d'effacement
-    // varient selon la fenêtre hôte, d'où les deux paramètres.
-    public static void DrawRollHistory(SessionManager session, int maxEntries, bool showClearButton)
+    private const float HistoryMaxHeight = 420f;
+    private static readonly Vector4 SuccessColor = new(0.4f, 0.9f, 0.4f, 1f);
+    private static readonly Vector4 FailureColor = new(0.9f, 0.4f, 0.4f, 1f);
+    private static float historyContentHeight;
+
+    public static bool DrawTabs(string id, ref int tab)
+    {
+        tab = SegmentedControl.Draw(id, [Loc.Get("Dice.Title"), Loc.Get("Dice.HistoryTab")], tab, ImGui.GetContentRegionAvail().X);
+        ImGuiHelpers.ScaledDummy(4f);
+        return tab == 0;
+    }
+
+    // Séparateur, titre et derniers jets.
+    public static void DrawRollHistory(SessionManager session, int maxEntries)
     {
         ImGuiHelpers.ScaledDummy(4f);
         ImGui.Separator();
@@ -159,44 +170,90 @@ public static partial class DiceControls
         }
 
         for (var i = 0; i < session.RollHistory.Count && i < maxEntries; i++)
+            DrawRollRow(session.RollHistory[i], latest: i == 0);
+    }
+
+    public static void DrawRollHistoryTab(SessionManager session, int maxEntries)
+    {
+        var count = Math.Min(session.RollHistory.Count, maxEntries);
+        if (count == 0)
         {
-            var roll = session.RollHistory[i];
-            if (roll.IsFree)
-            {
-                var free = $"{roll.RollerName}: {FreeDice.Describe(roll.DiceFormula!, roll.Keep, roll.IndividualRolls, roll.TempModifier ?? 0, roll.Total)}";
-                ImGui.TextColored(i == 0 ? MasterEventTheme.TextStrong : MasterEventTheme.TextDim, free);
-                continue;
-            }
-
-            // Mode seuil (cible présente, total = dé brut) : la valeur est un seuil, pas un bonus.
-            var isThreshold = roll.Target != null && roll.Total == roll.RawRoll;
-            var rollModStr = isThreshold ? roll.Modifier.ToString() : StatDisplay.Signed(roll.Modifier);
-            var statInfo = roll.StatName != null ? $" [{roll.StatName} {rollModStr}]" : "";
-            var breakdown = roll.IndividualRolls is { Length: > 1 }
-                ? string.Join(" + ", roll.IndividualRolls) + " = "
-                : "";
-            var line = $"{roll.RollerName}: {breakdown}{roll.RawRoll}/{roll.DiceMax}{statInfo} = {roll.Total}";
-
-            // Mettre en valeur le dernier jet
-            if (i == 0)
-                ImGui.TextColored(MasterEventTheme.TextStrong, line);
-            else
-                ImGui.TextColored(MasterEventTheme.TextDim, line);
-
-            if (roll is { Target: { } target, Success: { } success })
-            {
-                ImGui.SameLine();
-                var verdict = string.Format(Loc.Get(success ? "Dice.Success" : "Dice.Failure"), target);
-                var color = success ? new Vector4(0.4f, 0.9f, 0.4f, 1f) : new Vector4(0.9f, 0.4f, 0.4f, 1f);
-                ImGui.TextColored(i == 0 ? color : color with { W = 0.6f }, verdict);
-            }
+            historyContentHeight = 0f;
+            ImGui.TextColored(MasterEventTheme.TextDim, Loc.Get("Dice.NoHistory"));
+            return;
         }
 
-        if (!showClearButton)
-            return;
+        var estimate = count * (ImGui.GetTextLineHeight() * 2f + ImGui.GetStyle().ItemSpacing.Y * 2f + 3f * ImGuiHelpers.GlobalScale);
+        var wanted = historyContentHeight > 0f ? historyContentHeight : estimate;
+        if (ImGui.BeginChild("##roll_history_rows", new Vector2(0f, Math.Min(wanted, HistoryMaxHeight * ImGuiHelpers.GlobalScale))))
+        {
+            for (var i = 0; i < count; i++)
+                DrawRollRow(session.RollHistory[i], latest: i == 0);
+            historyContentHeight = ImGui.GetCursorPosY() - ImGui.GetStyle().ItemSpacing.Y;
+        }
+        ImGui.EndChild();
 
         ImGuiHelpers.ScaledDummy(4f);
         if (ImGui.SmallButton(Loc.Get("Dice.ClearHistory")))
             session.ClearRollHistory();
+    }
+
+    public static void DrawLastRoll(SessionManager session)
+    {
+        if (session.RollHistory.Count == 0) return;
+
+        ImGuiHelpers.ScaledDummy(4f);
+        ImGui.Separator();
+        ImGuiHelpers.ScaledDummy(4f);
+        DrawRollRow(session.RollHistory[0], latest: true);
+    }
+
+    private static void DrawRollRow(DiceResult roll, bool latest)
+    {
+        var spacing = ImGui.GetStyle().ItemSpacing;
+        var startX = ImGui.GetCursorPosX();
+        var width = ImGui.GetContentRegionAvail().X;
+
+        string? verdict = null;
+        var verdictColor = FailureColor;
+        if (roll is { Target: { } target, Success: { } success })
+        {
+            verdict = string.Format(Loc.Get(success ? "Dice.Success" : "Dice.Failure"), target);
+            if (success) verdictColor = SuccessColor;
+        }
+
+        var verdictWidth = verdict == null ? 0f : ImGui.CalcTextSize(verdict).X;
+        var nameWidth = verdict == null ? width : width - verdictWidth - spacing.X;
+
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(spacing.X, ImGuiHelpers.GlobalScale));
+        var name = TextFit.Clip(roll.RollerName, nameWidth, out var clipped);
+        ImGui.TextColored(latest ? MasterEventTheme.TextStrong : MasterEventTheme.TextSecondary, name);
+        if (clipped && ImGui.IsItemHovered()) ImGui.SetTooltip(roll.RollerName);
+        if (verdict != null)
+        {
+            ImGui.SameLine(startX + width - verdictWidth);
+            ImGui.TextColored(latest ? verdictColor : verdictColor with { W = 0.6f }, verdict);
+        }
+        ImGui.PopStyleVar();
+
+        ImGui.PushTextWrapPos(startX + width);
+        ImGui.TextColored(MasterEventTheme.TextDim, RollDetail(roll));
+        ImGui.PopTextWrapPos();
+        ImGuiHelpers.ScaledDummy(2f);
+    }
+
+    private static string RollDetail(DiceResult roll)
+    {
+        if (roll.IsFree)
+            return FreeDice.Describe(roll.DiceFormula!, roll.Keep, roll.IndividualRolls, roll.TempModifier ?? 0, roll.Total);
+
+        // Mode seuil (cible présente, total = dé brut) : la valeur est un seuil, pas un bonus.
+        var isThreshold = roll.Target != null && roll.Total == roll.RawRoll;
+        var rollModStr = isThreshold ? roll.Modifier.ToString() : StatDisplay.Signed(roll.Modifier);
+        var statInfo = roll.StatName != null ? $" [{roll.StatName} {rollModStr}]" : "";
+        var breakdown = roll.IndividualRolls is { Length: > 1 }
+            ? string.Join(" + ", roll.IndividualRolls) + " = "
+            : "";
+        return $"{breakdown}{roll.RawRoll}/{roll.DiceMax}{statInfo} = {roll.Total}";
     }
 }

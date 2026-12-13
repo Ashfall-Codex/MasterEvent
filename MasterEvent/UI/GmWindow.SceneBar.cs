@@ -210,8 +210,16 @@ public sealed partial class GmWindow
         ImGui.SetNextWindowSize(new Vector2(320f * scale, 0));
         if (ImGui.BeginPopup("##roll_history_popup"))
         {
-            DrawGmFreeRoll();
-            DiceControls.DrawRollHistory(session, maxEntries: 20, showClearButton: true);
+            if (DiceControls.DrawTabs("gm_dice_tabs", ref diceTab))
+            {
+                DrawGmFreeRoll();
+                DiceControls.DrawLastRoll(session);
+            }
+            else
+            {
+                DiceControls.DrawRollHistoryTab(session, maxEntries: 20);
+            }
+
             ImGui.EndPopup();
         }
 

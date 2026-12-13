@@ -727,7 +727,7 @@ public sealed class Plugin : IDalamudPlugin
             sessionManager.CheckAutoBroadcast();
         }
 
-        sessionManager.JoinFieldNewcomers();
+        sessionManager.SyncTurnOrderWithField();
 
         // Maintenir l'heure éorzéenne à la valeur d'override chaque frame
         sessionManager.TickTimeOverride();

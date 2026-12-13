@@ -1272,6 +1272,19 @@ public sealed partial class GmWindow
         ImGui.PopTextWrapPos();
         ImGui.PopStyleColor();
 
+        ImGuiHelpers.ScaledDummy(4f);
+        ImGui.BeginDisabled(tpl.StatResolution == StatResolution.Target);
+        var critNatural = tpl.CriticalIgnoresModifiers;
+        if (ToggleSwitch.Draw("##tpl_crit_natural", Loc.Get("Models.CritNatural"), ref critNatural))
+            tpl.CriticalIgnoresModifiers = critNatural;
+        ImGui.EndDisabled();
+
+        ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + LayoutControls.CardContentWidth);
+        ImGui.TextUnformatted(Loc.Get(tpl.StatResolution == StatResolution.Target ? "Models.CritNaturalTargetHint" : "Models.CritNaturalHint"));
+        ImGui.PopTextWrapPos();
+        ImGui.PopStyleColor();
+
         LayoutControls.EndCard();
     }
 

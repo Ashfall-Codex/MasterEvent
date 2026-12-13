@@ -35,7 +35,8 @@
           "icon": "IdCard",
           "items": [
             "Vos stats ne reviennent plus aux valeurs par défaut quand vous rejoignez une séance. Il fallait jusqu'ici ré-appliquer sa fiche : elle est désormais gardée et transmise au MJ.",
-            "Les règles de progression et la répartition des points enregistrées par Ashfall Connect ne sont plus perdues quand le plugin réenregistre un modèle ou une fiche."
+            "Les règles de progression et la répartition des points enregistrées par Ashfall Connect ne sont plus perdues quand le plugin réenregistre un modèle ou une fiche.",
+            "Un modèle peut décider qu'une réussite ou un échec critique garde le résultat du dé seul, sans la stat ni les bonus et malus. L'option se trouve dans les règles de jet du modèle, sous les seuils de critique. Le joueur qui lance doit avoir cette mise à jour pour que son jet la suive."
           ]
         },
         {
@@ -43,7 +44,10 @@
           "icon": "Wrench",
           "items": [
             "Un joueur qui retrouve son lobby en relançant le jeu ne se croit plus MJ de la séance.",
-            "Les cases à cocher ont un contour et se remplissent une fois cochées : leur état se lit mieux."
+            "Les cases à cocher ont un contour et se remplissent une fois cochées : leur état se lit mieux.",
+            "Un marqueur posé en plein combat entre dans l'ordre du tour sous son nom complet, et non plus sous sa première lettre. Renommé pendant le combat, il l'est aussi dans l'ordre du tour.",
+            "Un marqueur retiré du terrain en plein combat quitte aussi l'ordre du tour.",
+            "L'historique des jets a son propre onglet dans la fenêtre des dés, et ses lignes ne sont plus coupées. Le dernier jet reste affiché sous les dés."
           ]
         }
       ]

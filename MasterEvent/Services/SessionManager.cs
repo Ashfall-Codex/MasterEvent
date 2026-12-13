@@ -816,6 +816,12 @@ public class SessionManager(string pluginConfigDir)
             }
         }
 
+        if (DiceEngine.DropsModifiers(ActiveTemplate, rawRoll, diceMax))
+        {
+            modifier = 0;
+            tempModifier = 0;
+        }
+
         var totalModifier = modifier + tempModifier;
         var outcome = DiceEngine.Resolve(ActiveTemplate, rawRoll, statName != null ? modifier : null, tempModifier);
 
@@ -989,6 +995,12 @@ public class SessionManager(string pluginConfigDir)
         {
             request = pending;
             PendingRollRequest = null;
+            Plugin.Log.Info($"[MasterEvent] Jet en réponse à la demande {pending.Id ?? "sans identifiant"} : dés {pending.Edge ?? "normal"}.");
+        }
+        else if (playerHash == LocalPlayerHash && PendingRollRequest is { } unanswered)
+        {
+            Plugin.Log.Info($"[MasterEvent] Jet hors demande sur {statId ?? "aucune stat"} : la demande {unanswered.Id ?? "sans identifiant"} "
+                + $"attend {unanswered.StatId ?? "aucune stat"}.");
         }
 
         ExecuteRoll(player.Name, player.Stats, player.TempModifier, statId,
@@ -1021,6 +1033,8 @@ public class SessionManager(string pluginConfigDir)
 
         rollCalls.Insert(0, call);
         if (rollCalls.Count > MaxRollCalls) rollCalls.RemoveRange(MaxRollCalls, rollCalls.Count - MaxRollCalls);
+        Plugin.Log.Info($"[MasterEvent] Demande de jet {call.Id} envoyée : {call.StatName}, {call.Entries.Count} joueur(s), "
+            + $"seuil {(call.Hidden ? "caché" : call.CommonThreshold?.ToString() ?? "propre à chacun")}, dés {call.Edge ?? "normal"}, bonus {call.Bonus}.");
 
         foreach (var entry in call.Entries)
             SendRollRequest(call, entry, call.Entries.Count);
@@ -1073,6 +1087,8 @@ public class SessionManager(string pluginConfigDir)
         var statId = ResolveRequestedStat(msg);
         PendingRollRequest = new RollRequest(statId, statName, msg.RollTarget, msg.StatId != null && statId == null,
             msg.RequestId, RollEdge.Normalize(msg.RollEdge), msg.RollBonus ?? 0);
+        Plugin.Log.Info($"[MasterEvent] Demande de jet {msg.RequestId ?? "sans identifiant"} reçue : {statName}, "
+            + $"seuil {msg.RollTarget?.ToString() ?? "caché"}, dés {msg.RollEdge ?? "normal"}, bonus {msg.RollBonus ?? 0}.");
         Plugin.ToastGui.ShowQuest(msg.RollTarget is { } threshold
             ? string.Format(Loc.Get("RollRequest.Toast"), statName, threshold)
             : string.Format(Loc.Get("RollRequest.ToastHidden"), statName));
@@ -1110,6 +1126,8 @@ public class SessionManager(string pluginConfigDir)
     {
         if (msg.RollerHash == null || FindAwaitedEntry(msg) is not { } entry) return;
 
+        Plugin.Log.Info($"[MasterEvent] Réponse de {entry.Name} à la demande {msg.RequestId ?? "sans identifiant"} : "
+            + $"dés {msg.RollEdge ?? "normal"}, jets {(msg.RollEdgeDice is { } dice ? string.Join(" et ", dice) : msg.RollResult.ToString())}.");
         entry.State = RollCallState.Answered;
         entry.Total = msg.RollTotal;
         entry.Success = msg.RollSuccess
@@ -1523,6 +1541,7 @@ public class SessionManager(string pluginConfigDir)
             ["RollLowerIsBetter"] = template.RollLowerIsBetter,
             ["CriticalSuccessThreshold"] = template.CriticalSuccessThreshold,
             ["CriticalFailureThreshold"] = template.CriticalFailureThreshold,
+            ["CriticalIgnoresModifiers"] = template.CriticalIgnoresModifiers,
             ["HpLabel"] = template.HpLabel,
             ["MpLabel"] = template.MpLabel,
             ["MovementQuota"] = template.MovementQuota,
@@ -3083,19 +3102,23 @@ public class SessionManager(string pluginConfigDir)
     // Tout ce que le combat a déjà compté, retiré compris : un participant retiré à la main ne revient pas.
     private readonly HashSet<string> encounterSeen = new(StringComparer.Ordinal);
     private DateTime lastNewcomerScan;
+    private const double NameSettleSeconds = 1.5;
+    private readonly (string? Name, DateTime Since)[] markerNameWatch = new (string?, DateTime)[Constants.WaymarkCount];
+    private readonly bool[] markerOnField = new bool[Constants.WaymarkCount];
+    public void SyncTurnOrderWithField() => SyncTurnOrderWithField(DateTime.UtcNow);
 
-    /// Fait entrer dans le combat en cours les marqueurs et PNJ posés après son lancement,
-    /// chacun avec son propre jet, comme un joueur qui arrive.
-    public void JoinFieldNewcomers()
+    internal void SyncTurnOrderWithField(DateTime now)
     {
         if (CurrentTurnState is not { IsActive: true } state)
         {
             encounterSeen.Clear();
+            Array.Clear(markerNameWatch);
+            Array.Clear(markerOnField);
             return;
         }
 
-        if (!HasGmAccess || (DateTime.UtcNow - lastNewcomerScan).TotalSeconds < 0.5) return;
-        lastNewcomerScan = DateTime.UtcNow;
+        if (!HasGmAccess || (now - lastNewcomerScan).TotalSeconds < 0.5) return;
+        lastNewcomerScan = now;
 
         foreach (var e in state.Entries)
         {
@@ -3103,28 +3126,67 @@ public class SessionManager(string pluginConfigDir)
             if (e.NpcId != null) encounterSeen.Add("n:" + e.NpcId);
         }
 
+        var changed = false;
         var newcomers = new List<TurnEntry>();
         for (var i = 0; i < Constants.WaymarkCount; i++)
-        {
-            var marker = CurrentMarkers.Markers[i];
-            if (!marker.HasData || string.IsNullOrEmpty(marker.Name)) continue;
-            if (state.Entries.Any(e => e.WaymarkIndex == i)) continue;
-            // Le nom dans la clé : une autre créature posée sur la même balise est une nouvelle venue.
-            if (!encounterSeen.Add(MarkerSeenKey(i, marker.Name))) continue;
-            newcomers.Add(new TurnEntry { WaymarkIndex = i, Name = marker.Name });
-        }
-
+            changed |= SyncMarkerLine(state, i, now, newcomers);
         foreach (var npc in NpcParticipantProvider?.Invoke() ?? [])
-        {
-            if (!encounterSeen.Add("n:" + npc.id)) continue;
-            newcomers.Add(new TurnEntry { NpcId = npc.id, Name = npc.name });
-        }
+            changed |= SyncNpcLine(state, npc.id, npc.name, newcomers);
 
         foreach (var entry in newcomers)
         {
             AddTurnParticipant(entry);
             Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.PlayerJoinedEncounter"), entry.Name, entry.Initiative));
         }
+        if (changed && newcomers.Count == 0) BroadcastTurnState();
+    }
+
+    private bool SyncMarkerLine(TurnState state, int waymarkIndex, DateTime now, List<TurnEntry> newcomers)
+    {
+        var marker = CurrentMarkers.Markers[waymarkIndex];
+        var wasOnField = markerOnField[waymarkIndex];
+        markerOnField[waymarkIndex] = marker.HasData;
+        var name = marker.HasData ? marker.Name ?? string.Empty : string.Empty;
+        if (markerNameWatch[waymarkIndex].Name != name) markerNameWatch[waymarkIndex] = (name, now);
+        if (!marker.HasData) return wasOnField && ForgetRemovedMarker(state, waymarkIndex);
+        if (name.Length == 0 || (now - markerNameWatch[waymarkIndex].Since).TotalSeconds < NameSettleSeconds) return false;
+
+        if (state.Entries.FirstOrDefault(e => e.WaymarkIndex == waymarkIndex) is { } present)
+        {
+            if (present.Name == name) return false;
+            present.Name = name;
+            encounterSeen.Add(MarkerSeenKey(waymarkIndex, name));
+            return true;
+        }
+
+        if (encounterSeen.Add(MarkerSeenKey(waymarkIndex, name)))
+            newcomers.Add(new TurnEntry { WaymarkIndex = waymarkIndex, Name = name });
+        return false;
+    }
+
+    private bool ForgetRemovedMarker(TurnState state, int waymarkIndex)
+    {
+        var prefix = MarkerSeenKey(waymarkIndex, string.Empty);
+        encounterSeen.RemoveWhere(key => key.StartsWith(prefix, StringComparison.Ordinal));
+        var index = state.Entries.FindIndex(e => e.WaymarkIndex == waymarkIndex);
+        if (index < 0) return false;
+
+        DetachTurnEntry(state, index);
+        return true;
+    }
+
+    private bool SyncNpcLine(TurnState state, string npcId, string name, List<TurnEntry> newcomers)
+    {
+        if (state.Entries.FirstOrDefault(e => e.NpcId == npcId) is { } present)
+        {
+            if (string.IsNullOrEmpty(name) || present.Name == name) return false;
+            present.Name = name;
+            return true;
+        }
+
+        if (encounterSeen.Add("n:" + npcId))
+            newcomers.Add(new TurnEntry { NpcId = npcId, Name = name });
+        return false;
     }
 
     private static string MarkerSeenKey(int waymarkIndex, string name) => $"m:{waymarkIndex}:{name}";
@@ -3242,6 +3304,12 @@ public class SessionManager(string pluginConfigDir)
         if (CurrentTurnState is not { IsActive: true } state) return;
         if (index < 0 || index >= state.Entries.Count) return;
 
+        DetachTurnEntry(state, index);
+        BroadcastTurnState();
+    }
+
+    private static void DetachTurnEntry(TurnState state, int index)
+    {
         var entry = state.Entries[index];
         state.Entries.RemoveAt(index);
 
@@ -3256,8 +3324,6 @@ public class SessionManager(string pluginConfigDir)
                 state.Groups.RemoveAll(g => g.Id == entry.GroupId);
             }
         }
-
-        BroadcastTurnState();
     }
 
     public void BroadcastTurnState()

@@ -887,7 +887,7 @@ public sealed class SetupAssistantWindow : MasterEventWindowBase
             }
         }
 
-        DiceControls.DrawRollHistory(session, maxEntries: 5, showClearButton: false);
+        DiceControls.DrawRollHistory(session, maxEntries: 5);
     }
 
     // Étape Terminé

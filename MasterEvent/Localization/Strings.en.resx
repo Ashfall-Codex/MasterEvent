@@ -917,6 +917,9 @@ Disable to stay connected in instances.</value>
   <data name="Dice.Modifier" xml:space="preserve">
     <value>Modifier</value>
   </data>
+  <data name="Dice.HistoryTab" xml:space="preserve">
+    <value>History</value>
+  </data>
   <data name="Dice.History" xml:space="preserve">
     <value>Roll history</value>
   </data>
@@ -979,6 +982,15 @@ Disable to stay connected in instances.</value>
   </data>
   <data name="Models.CritFailurePreviewLow" xml:space="preserve">
     <value>A roll of {0} or higher counts as a critical failure.</value>
+  </data>
+  <data name="Models.CritNatural" xml:space="preserve">
+    <value>A critical ignores bonuses and penalties</value>
+  </data>
+  <data name="Models.CritNaturalHint" xml:space="preserve">
+    <value>On a critical success or failure, the result stays the die alone: neither the stat nor bonuses and penalties are added.</value>
+  </data>
+  <data name="Models.CritNaturalTargetHint" xml:space="preserve">
+    <value>In Target mode, the result is already the die alone.</value>
   </data>
   <data name="Models.CritSuccessDefault" xml:space="preserve">
     <value>With the value 0, only the maximum die result is treated as a critical success.</value>
