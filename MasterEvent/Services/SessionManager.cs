@@ -1458,9 +1458,13 @@ public class SessionManager(string pluginConfigDir)
         {
             if (player.Stats != null)
             {
+                // Par Id d'abord ; le nom ne rattrape qu'une stat que la fiche ne vise pas déjà par son Id. Sans
+                // cela, l'ancienne « Force » d'une fiche v2 écrasait la Force calculée, de même nom.
+                var sheetIds = sheet.Stats.Select(s => s.Id).ToHashSet();
                 foreach (var savedStat in sheet.Stats)
                 {
-                    var local = player.Stats.FirstOrDefault(s => s.Id == savedStat.Id || s.Name == savedStat.Name);
+                    var local = player.Stats.FirstOrDefault(s => s.Id == savedStat.Id)
+                                ?? player.Stats.FirstOrDefault(s => s.Name == savedStat.Name && !sheetIds.Contains(s.Id));
                     if (local != null)
                         local.Modifier = savedStat.Modifier;
                     else
