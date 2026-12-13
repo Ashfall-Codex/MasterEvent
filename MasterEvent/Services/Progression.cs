@@ -253,11 +253,32 @@ public sealed class Progression
         ApplyTotals(sheet, hpFollow);
     }
 
+    // Attribut dont découle une compétence ou une valeur de combat ; celui de la classe pour l'attaque.
+    public ProgressionRules.Attribute? BasisOf(string id)
+    {
+        if (Rules.Skills.FirstOrDefault(s => s.Id == id) is { } skill) return Rules.FindAttribute(skill.AttributeId);
+        if (Rules.Combat.FirstOrDefault(c => c.Id == id) is not { } combat) return null;
+        return Rules.FindAttribute(combat.Base == ProgressionRules.ClassBase ? Class?.AttackAttributeId ?? "" : combat.Base);
+    }
+
+    // Nom porté en séance : « Acrobaties (Dex) », « Attaque (For) ». La parenthèse s'affiche en suffixe discret,
+    // comme pour les stats d'avant les règles, en jeu comme sur la page joueur.
+    public string SessionName(string id, string name)
+    {
+        if (name.EndsWith(')') || BasisOf(id) is not { } attribute) return name;
+        var abbr = attribute.Abbr.Trim();
+        var tag = abbr.Length == 0 ? attribute.Name.Trim()
+            : abbr.Any(char.IsLower) ? abbr
+            : abbr[..1] + abbr[1..].ToLowerInvariant();
+        return tag.Length == 0 ? name : $"{name} ({tag})";
+    }
+
     // Totaux seuls, sans toucher au bloc de la fiche. Rend le nombre de valeurs changées.
     public int ApplyTotals(PlayerSheet sheet, bool hpFollow)
     {
         var changes = 0;
         var computed = Stats();
+        foreach (var stat in computed) stat.Name = SessionName(stat.Id, stat.Name);
         var ids = computed.Select(s => s.Id).ToHashSet();
         var existing = sheet.Stats ?? [];
         var merged = new List<StatValue>(computed.Count + existing.Count);

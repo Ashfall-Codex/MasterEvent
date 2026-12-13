@@ -27,15 +27,17 @@ public static class TemplateSyncHelper
     {
         sheet.Stats ??= new List<StatValue>();
         sheet.Counters ??= new List<CustomCounter>();
-        var report = SyncStatsAndCounters(sheet.Stats, sheet.Counters, template);
+        var rules = ProgressionRules.Of(template);
+        var report = SyncStatsAndCounters(sheet.Stats, sheet.Counters, template, rules?.GeneratedIds());
         // Fiche v2 : une stat ajoutée par le modèle prend son total d'après les règles, pas la valeur par défaut.
-        if (ProgressionRules.Of(template) is { } rules)
+        if (rules != null)
             report = report with { ValuesRecomputed = Progression.Read(rules, sheet).ApplyTotals(sheet, sheet.Hp >= sheet.HpMax) };
         return report;
     }
 
+    /// <param name="ruled">Stats calculées d'une fiche v2 : leur nom peut porter l'attribut, « Acrobaties (Dex) ».</param>
     public static SheetSyncReport SyncStatsAndCounters(
-        List<StatValue> stats, List<CustomCounter> counters, EventTemplate template)
+        List<StatValue> stats, List<CustomCounter> counters, EventTemplate template, IReadOnlySet<string>? ruled = null)
     {
         var statsAdded = 0;
         var statsRenamed = 0;
@@ -57,7 +59,8 @@ public static class TemplateSyncHelper
                     stats.Add(def.ToStatValue());
                     statsAdded++;
                 }
-                else if (existing.Name != def.Name)
+                else if (existing.Name != def.Name
+                         && !(ruled?.Contains(def.Id) == true && existing.Name.StartsWith(def.Name + " (", System.StringComparison.Ordinal) && existing.Name.EndsWith(')')))
                 {
                     existing.Name = def.Name;
                     statsRenamed++;

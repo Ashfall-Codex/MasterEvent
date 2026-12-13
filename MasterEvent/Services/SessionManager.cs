@@ -1448,6 +1448,9 @@ public class SessionManager(string pluginConfigDir)
         if (player == null) return;
 
         FollowSheetTemplate(sheet);
+        var rules = string.IsNullOrEmpty(sheet.TemplateName) ? null : ProgressionRules.Of(LoadTemplate(sheet.TemplateName));
+        if (rules != null) Progression.Read(rules, sheet).ApplyTotals(sheet, sheet.Hp >= sheet.HpMax);
+        var ruled = rules?.GeneratedIds() ?? [];
         LoadedSheetName = sheet.StorageKey ?? sheet.Name;
         LoadedSheetDisplayName = sheet.Name;
         player.Hp = sheet.Hp;
@@ -1468,7 +1471,10 @@ public class SessionManager(string pluginConfigDir)
                     var local = player.Stats.FirstOrDefault(s => s.Id == savedStat.Id)
                                 ?? player.Stats.FirstOrDefault(s => s.Name == savedStat.Name && !sheetIds.Contains(s.Id));
                     if (local != null)
+                    {
                         local.Modifier = savedStat.Modifier;
+                        if (ruled.Contains(savedStat.Id) && local.Id == savedStat.Id) local.Name = savedStat.Name;
+                    }
                     else
                         player.Stats.Add(savedStat.DeepCopy());
                 }
@@ -2221,11 +2227,12 @@ public class SessionManager(string pluginConfigDir)
                 TemplateSyncHelper.SyncStatsAndCounters(marker.Stats, marker.Counters, template);
             }
 
+            var ruled = ProgressionRules.Of(template)?.GeneratedIds();
             foreach (var player in PartyMembers)
             {
                 player.Stats ??= [];
                 player.Counters ??= [];
-                TemplateSyncHelper.SyncStatsAndCounters(player.Stats, player.Counters, template);
+                TemplateSyncHelper.SyncStatsAndCounters(player.Stats, player.Counters, template, ruled);
             }
 
             NpcTemplateApplier?.Invoke(template);
@@ -2411,7 +2418,11 @@ public class SessionManager(string pluginConfigDir)
 
         var generated = rules.GeneratedIds();
         foreach (var stat in player.Stats.Where(s => generated.Contains(s.Id)))
-            if (sheet.Stats.FirstOrDefault(s => s.Id == stat.Id) is { } saved) stat.Modifier = saved.Modifier;
+        {
+            if (sheet.Stats.FirstOrDefault(s => s.Id == stat.Id) is not { } saved) continue;
+            stat.Modifier = saved.Modifier;
+            stat.Name = saved.Name;
+        }
         if (sheet.HpMax != player.HpMax)
         {
             var follow = player.Hp >= player.HpMax;
