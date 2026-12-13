@@ -1309,12 +1309,31 @@ public class SessionManager(string pluginConfigDir)
         PendingMembers.RemoveAll(p => p.Hash == playerHash);
     }
 
-    public void SendPlayerStatUpdate()
+    private const double AbilitiesResendSeconds = 3;
+    private string? abilitiesKeySent;
+    private DateTime abilitiesSentAt;
+
+    // Le MJ ne garde pas nos capacités (MJ changé, relancé, ou fiche modifiée depuis le dernier envoi).
+    // Le délai laisse passer une diffusion partie avant qu'il ait reçu notre dernier envoi.
+    public bool AbilitiesUnknownToGm(string? gmKey) =>
+        gmKey != null && abilitiesKeySent != null && gmKey != abilitiesKeySent
+        && (DateTime.UtcNow - abilitiesSentAt).TotalSeconds >= AbilitiesResendSeconds;
+
+    // Le suivi du déplacement envoie plusieurs fois par seconde : il laisse les capacités de côté.
+    public void SendPlayerStatUpdate(bool withAbilities = true)
     {
         if (relayClient is not { IsConnected: true }) return;
 
         var player = PartyMembers.FirstOrDefault(p => p.Hash == LocalPlayerHash);
         if (player == null) return;
+
+        SharedAbility[]? abilities = null;
+        if (withAbilities)
+        {
+            abilities = SharedAbility.FromSheet(LoadedSheetName == null ? null : LoadPlayerSheet(LoadedSheetName)).ToArray();
+            abilitiesKeySent = SharedAbility.Key(abilities);
+            abilitiesSentAt = DateTime.UtcNow;
+        }
 
         var msg = new RelayMessage
         {
@@ -1328,6 +1347,7 @@ public class SessionManager(string pluginConfigDir)
             Counters = player.Counters?.Select(c => c.DeepCopy()).ToArray(),
             MoveLeft = player.MoveLeft,
             MoveMax = player.MoveMax,
+            Abilities = abilities,
         };
         _ = relayClient.SendAsync(msg);
     }
@@ -1921,6 +1941,7 @@ public class SessionManager(string pluginConfigDir)
     {
         if (relayClient is not { IsConnected: true } || !(IsGm || IsGmAsPlayer)) return;
 
+        foreach (var p in PartyMembers) p.AbilitiesKey = SharedAbility.Key(p.Abilities);
         var msg = new RelayMessage
         {
             Type = MessageType.PlayerUpdate,

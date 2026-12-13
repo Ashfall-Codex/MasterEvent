@@ -508,8 +508,9 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
             var local = session.PartyMembers.FirstOrDefault(p => p.Hash == incoming.Hash);
             if (local != null)
             {
-                var keepSheet = incoming.Hash == session.LocalPlayerHash && session.TakeSheetSync(local, incoming);
-                sheetUnknownToGm |= keepSheet;
+                var mine = incoming.Hash == session.LocalPlayerHash;
+                var keepSheet = mine && session.TakeSheetSync(local, incoming);
+                sheetUnknownToGm |= keepSheet || (mine && session.AbilitiesUnknownToGm(incoming.AbilitiesKey));
                 if (!keepSheet)
                 {
                     local.Hp = incoming.Hp;
@@ -798,6 +799,10 @@ public class ProtocolHandler(SessionManager session, DiceRollOverlay diceRollOve
         // Appliquer les compteurs
         if (msg.Counters != null)
             player.Counters = msg.Counters.Select(c => c.DeepCopy()).ToList();
+
+        // Absentes d'un envoi de déplacement ou d'un plugin plus ancien : on garde les précédentes.
+        if (msg.Abilities != null)
+            player.Abilities = SharedAbility.Clean(msg.Abilities);
 
         session.BroadcastPlayerUpdate();
     }
