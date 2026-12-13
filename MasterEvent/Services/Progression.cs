@@ -230,8 +230,11 @@ public sealed class Progression
     public int SkillPointsUsed => Rules.Skills.Sum(s => Skills.GetValueOrDefault(s.Id));
     public bool HasPointsPlaced => AttributePointsUsed != 0 || SkillPointsUsed != 0;
 
-    public int CombatBase(ProgressionRules.CombatValue c) =>
-        c.Base == ProgressionRules.ClassBase ? (Class is { } cls ? Attribute(cls.AttackAttributeId) : 0) : Attribute(c.Base);
+    public int CombatBase(ProgressionRules.CombatValue c)
+    {
+        if (c.Base != ProgressionRules.ClassBase) return Attribute(c.Base);
+        return Class is { } cls ? Attribute(cls.AttackAttributeId) : 0;
+    }
 
     public int Combat(ProgressionRules.CombatValue c) => CombatBase(c) + Math.Min(ProgressionRules.EquipmentBonus, c.Cap);
 
@@ -298,11 +301,17 @@ public sealed class Progression
     public string SessionName(string id, string name)
     {
         if (name.EndsWith(')') || BasisOf(id) is not { } attribute) return name;
-        var abbr = attribute.Abbr.Trim();
-        var tag = abbr.Length == 0 ? attribute.Name.Trim()
-            : abbr.Any(char.IsLower) ? abbr
-            : abbr[..1] + abbr[1..].ToLowerInvariant();
+        var tag = AttributeTag(attribute);
         return tag.Length == 0 ? name : $"{name} ({tag})";
+    }
+
+    // « DEX » devient « Dex » ; une abréviation déjà en casse mixte reste telle quelle, à défaut le nom.
+    private static string AttributeTag(ProgressionRules.Attribute attribute)
+    {
+        var abbr = attribute.Abbr.Trim();
+        if (abbr.Length == 0) return attribute.Name.Trim();
+        if (abbr.Any(char.IsLower)) return abbr;
+        return abbr[..1] + abbr[1..].ToLowerInvariant();
     }
 
     // Totaux seuls, sans toucher au bloc de la fiche. Rend le nombre de valeurs changées.

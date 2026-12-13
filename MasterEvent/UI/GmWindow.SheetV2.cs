@@ -347,50 +347,13 @@ public sealed partial class GmWindow
         var rows = (n + columns - 1) / columns;
         var origin = ImGui.GetCursorPos();
         var mainId = p.Class?.AttackAttributeId;
-        var dl = ImGui.GetWindowDrawList();
+        var tile = new AttributeTile(cellWidth, height, pad, line, valueHeight, spacing);
 
         for (var i = 0; i < n; i++)
         {
             var a = attributes[i];
-            var name = RowName(a.Name, "SheetV2.UnnamedAttribute");
-            var abbr = a.Abbr.Trim();
-            var main = a.Id == mainId;
-            var points = p.Attributes.GetValueOrDefault(a.Id);
             var cell = origin + new Vector2(i % columns * (cellWidth + spacing), i / columns * (height + spacing));
-            ImGui.SetCursorPos(cell);
-            var min = ImGui.GetCursorScreenPos();
-            var max = min + new Vector2(cellWidth, height);
-            var rounding = 6f * scale;
-            dl.AddRectFilled(min, max, ImGui.GetColorU32(MasterEventTheme.ThemeFrameBg), rounding);
-            if (main) dl.AddRect(min, max, ImGui.GetColorU32(MasterEventTheme.AccentColor with { W = 0.7f }), rounding, ImDrawFlags.None, 1.5f * scale);
-
-            // Abréviation puis nom complet, l'infobulle rend ce que la case coupe.
-            var room = cellWidth - pad * 2f;
-            var head = abbr.Length > 0 ? abbr : name;
-            var headColor = main ? MasterEventTheme.AccentText : MasterEventTheme.TextStrong;
-            dl.AddText(min + new Vector2(pad, pad), ImGui.GetColorU32(headColor), TextFit.Fit(head, room));
-            var headWidth = ImGui.CalcTextSize(head).X;
-            if (abbr.Length > 0 && headWidth + spacing < room)
-                dl.AddText(min + new Vector2(pad + headWidth + spacing, pad), ImGui.GetColorU32(MasterEventTheme.TextDim),
-                    TextFit.Fit(name, room - headWidth - spacing));
-            if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(min, min + new Vector2(cellWidth, pad + line)))
-                ImGui.SetTooltip(main ? $"{name}\n{Loc.Get("SheetV2.MainAttribute")}" : name);
-
-            var valueY = cell.Y + pad + line + 2f * scale;
-            ImGui.SetCursorPos(new Vector2(cell.X + pad, valueY));
-            ImGui.SetWindowFontScale(AttributeValueScale);
-            ImGui.TextColored(MasterEventTheme.TextStrong, p.Attribute(a.Id).ToString());
-            ImGui.SetWindowFontScale(1f);
-
-            ImGui.SetCursorPos(new Vector2(cell.X + cellWidth - pad - StepperWidth, valueY + (valueHeight - ImGui.GetFrameHeight()) / 2f));
-            var delta = DrawStepper("attr_" + a.Id, name, points, used < available);
-
-            var detail = points > 0
-                ? string.Format(Loc.Get("SheetV2.AttributeDetailFmt"), a.Default, points)
-                : string.Format(Loc.Get("SheetV2.CombatBaseFmt"), a.Default);
-            dl.AddText(min + new Vector2(pad, height - pad - line), ImGui.GetColorU32(points > 0 ? MasterEventTheme.AccentText : MasterEventTheme.TextDim),
-                TextFit.Fit(detail, room));
-
+            var delta = DrawAttributeTile(a, p, cell, tile, a.Id == mainId, used < available);
             if (delta == 0) continue;
             Step(p.Attributes, a.Id, delta);
             ProgressChanged(profile, p);
@@ -399,6 +362,53 @@ public sealed partial class GmWindow
         ImGui.SetCursorPos(origin + new Vector2(0f, rows * height + (rows - 1) * spacing));
         ImGui.Dummy(new Vector2(width, 0f));
         LayoutControls.EndCard();
+    }
+
+    private readonly record struct AttributeTile(float Width, float Height, float Pad, float Line, float ValueHeight, float Spacing);
+
+    // Une case d'attribut : abréviation et nom, valeur en grand, pas à pas, détail de la base. Rend le pas demandé.
+    private int DrawAttributeTile(ProgressionRules.Attribute a, Progression p, Vector2 cell, AttributeTile t, bool main, bool canAdd)
+    {
+        var (cellWidth, height, pad, line, valueHeight, spacing) = t;
+        var scale = ImGuiHelpers.GlobalScale;
+        var dl = ImGui.GetWindowDrawList();
+        var name = RowName(a.Name, "SheetV2.UnnamedAttribute");
+        var abbr = a.Abbr.Trim();
+        var points = p.Attributes.GetValueOrDefault(a.Id);
+        ImGui.SetCursorPos(cell);
+        var min = ImGui.GetCursorScreenPos();
+        var max = min + new Vector2(cellWidth, height);
+        var rounding = 6f * scale;
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(MasterEventTheme.ThemeFrameBg), rounding);
+        if (main) dl.AddRect(min, max, ImGui.GetColorU32(MasterEventTheme.AccentColor with { W = 0.7f }), rounding, ImDrawFlags.None, 1.5f * scale);
+
+        // Abréviation puis nom complet, l'infobulle rend ce que la case coupe.
+        var room = cellWidth - pad * 2f;
+        var head = abbr.Length > 0 ? abbr : name;
+        var headColor = main ? MasterEventTheme.AccentText : MasterEventTheme.TextStrong;
+        dl.AddText(min + new Vector2(pad, pad), ImGui.GetColorU32(headColor), TextFit.Fit(head, room));
+        var headWidth = ImGui.CalcTextSize(head).X;
+        if (abbr.Length > 0 && headWidth + spacing < room)
+            dl.AddText(min + new Vector2(pad + headWidth + spacing, pad), ImGui.GetColorU32(MasterEventTheme.TextDim),
+                TextFit.Fit(name, room - headWidth - spacing));
+        if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(min, min + new Vector2(cellWidth, pad + line)))
+            ImGui.SetTooltip(main ? $"{name}\n{Loc.Get("SheetV2.MainAttribute")}" : name);
+
+        var valueY = cell.Y + pad + line + 2f * scale;
+        ImGui.SetCursorPos(new Vector2(cell.X + pad, valueY));
+        ImGui.SetWindowFontScale(AttributeValueScale);
+        ImGui.TextColored(MasterEventTheme.TextStrong, p.Attribute(a.Id).ToString());
+        ImGui.SetWindowFontScale(1f);
+
+        ImGui.SetCursorPos(new Vector2(cell.X + cellWidth - pad - StepperWidth, valueY + (valueHeight - ImGui.GetFrameHeight()) / 2f));
+        var delta = DrawStepper("attr_" + a.Id, name, points, canAdd);
+
+        var detail = points > 0
+            ? string.Format(Loc.Get("SheetV2.AttributeDetailFmt"), a.Default, points)
+            : string.Format(Loc.Get("SheetV2.CombatBaseFmt"), a.Default);
+        dl.AddText(min + new Vector2(pad, height - pad - line), ImGui.GetColorU32(points > 0 ? MasterEventTheme.AccentText : MasterEventTheme.TextDim),
+            TextFit.Fit(detail, room));
+        return delta;
     }
 
     private const float AttributeValueScale = 1.5f;
@@ -548,8 +558,14 @@ public sealed partial class GmWindow
 
         var totalText = StatDisplay.Signed(total);
         ImGui.SetCursorPos(new Vector2(l.TotalX + l.TotalWidth - ImGui.CalcTextSize(totalText).X, textY));
-        ImGui.TextColored(total > 0 ? MasterEventTheme.TextStrong : total < 0 ? MasterEventTheme.DangerColor : MasterEventTheme.TextDim, totalText);
+        ImGui.TextColored(SignedColor(total), totalText);
         return delta;
+    }
+
+    private static Vector4 SignedColor(int value)
+    {
+        if (value > 0) return MasterEventTheme.TextStrong;
+        return value < 0 ? MasterEventTheme.DangerColor : MasterEventTheme.TextDim;
     }
 
     // ─── Capacités personnelles ──────────────────────────────────────────────────────────
