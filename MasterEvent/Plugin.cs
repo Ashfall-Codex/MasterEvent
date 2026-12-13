@@ -158,6 +158,10 @@ public sealed class Plugin : IDalamudPlugin
         notesStore = new NotesStore(pluginInterface.GetPluginConfigDirectory());
         cloudSyncService = new CloudSyncService(Configuration, pluginInterface.GetPluginConfigDirectory(), notesStore);
         sessionManager.CloudSync = cloudSyncService;
+        cloudSyncService.TemplatesReceived = names => _ = Framework.RunOnFrameworkThread(() =>
+        {
+            foreach (var name in names) sessionManager.ApplyTemplateFromVault(name);
+        });
         notesStore.OnFlushed = () => cloudSyncService.QueueNotePush();
 
         diceRollOverlay = new DiceRollOverlay();
@@ -727,7 +731,7 @@ public sealed class Plugin : IDalamudPlugin
             sessionManager.CheckAutoBroadcast();
         }
 
-        sessionManager.JoinFieldNewcomers();
+        sessionManager.SyncTurnOrderWithField();
 
         // Maintenir l'heure éorzéenne à la valeur d'override chaque frame
         sessionManager.TickTimeOverride();

@@ -708,6 +708,14 @@ public sealed partial class GmWindow
             leftWidth += spacing + ImGui.CalcTextSize(label).X;
         }
 
+        if (ProgressionRules.IsOn(tpl))
+        {
+            ImGui.SameLine();
+            Pill.Item(Loc.Get("SheetV2.Badge"), MasterEventTheme.AccentText);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("SheetV2.BadgeTooltip"));
+            leftWidth += spacing + Pill.Width(Loc.Get("SheetV2.Badge")) + 2f * ImGuiHelpers.GlobalScale;
+        }
+
         if (!string.IsNullOrEmpty(tpl.SourceCode))
         {
             var label = string.Format(Loc.Get("Sheets.PublishedFmt"), tpl.SourceVersion);
@@ -755,6 +763,7 @@ public sealed partial class GmWindow
             editingTemplate = tpl.DeepCopy();
             editingTemplateName = tpl.Name;
             editingTemplateSheetCount = CountSheetsUsing(tpl.Name);
+            ProgressionRules.Of(editingTemplate)?.EnsureDefinitions(editingTemplate);
         }
         ImGui.SameLine();
 
@@ -805,7 +814,7 @@ public sealed partial class GmWindow
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var isActive = string.Equals(session.ActiveTemplate?.Name, tplName, StringComparison.Ordinal);
         var rowStartX = ImGui.GetCursorPosX();
-        var version = $"v{tpl.SourceVersion}";
+        var version = string.Format(Loc.Get("Sheets.RevisionFmt"), tpl.SourceVersion);
 
         ImGui.PushID("sub_" + tplName);
 
@@ -830,11 +839,18 @@ public sealed partial class GmWindow
         ImGui.SameLine();
 
         ImGui.TextUnformatted(tplName);
+        if (ProgressionRules.IsOn(tpl))
+        {
+            ImGui.SameLine();
+            Pill.Item(Loc.Get("SheetV2.Badge"), MasterEventTheme.AccentText);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("SheetV2.BadgeTooltip"));
+        }
         ImGui.SameLine();
         ImGui.TextColored(MasterEventTheme.MutedTextColor, version);
 
         var leftWidth = IconWidth(FontAwesomeIcon.Lock) + spacing + ImGui.CalcTextSize(tplName).X
-                        + spacing + ImGui.CalcTextSize(version).X;
+                        + spacing + ImGui.CalcTextSize(version).X
+                        + (ProgressionRules.IsOn(tpl) ? spacing + Pill.Width(Loc.Get("SheetV2.Badge")) + 2f * ImGuiHelpers.GlobalScale : 0f);
         if (isActive)
         {
             var label = Loc.Get("Sheets.RoomBadge");
@@ -1272,6 +1288,19 @@ public sealed partial class GmWindow
         ImGui.PopTextWrapPos();
         ImGui.PopStyleColor();
 
+        ImGuiHelpers.ScaledDummy(4f);
+        ImGui.BeginDisabled(tpl.StatResolution == StatResolution.Target);
+        var critNatural = tpl.CriticalIgnoresModifiers;
+        if (ToggleSwitch.Draw("##tpl_crit_natural", Loc.Get("Models.CritNatural"), ref critNatural))
+            tpl.CriticalIgnoresModifiers = critNatural;
+        ImGui.EndDisabled();
+
+        ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + LayoutControls.CardContentWidth);
+        ImGui.TextUnformatted(Loc.Get(tpl.StatResolution == StatResolution.Target ? "Models.CritNaturalTargetHint" : "Models.CritNaturalHint"));
+        ImGui.PopTextWrapPos();
+        ImGui.PopStyleColor();
+
         LayoutControls.EndCard();
     }
 
@@ -1337,10 +1366,28 @@ public sealed partial class GmWindow
         LayoutControls.EndCard();
     }
 
+    private (EventTemplate? Template, HashSet<string> Ids) templateRuledStats = (null, []);
+
+    // Stats calculées du modèle en cours d'édition, lues une fois par modèle ouvert.
+    private HashSet<string> TemplateRuledStats(EventTemplate tpl)
+    {
+        if (!ReferenceEquals(templateRuledStats.Template, tpl))
+            templateRuledStats = (tpl, ProgressionRules.Of(tpl)?.GeneratedIds() ?? []);
+        return templateRuledStats.Ids;
+    }
+
     private void DrawTemplateStatsCard(EventTemplate tpl)
     {
         var count = tpl.StatDefinitions?.Count ?? 0;
         LayoutControls.BeginCard($"{Loc.Get("Models.Stats")} ({count})", FontAwesomeIcon.ChartBar);
+        var ruled = TemplateRuledStats(tpl);
+        if (ruled.Count > 0)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
+            ImGui.TextUnformatted(Loc.Get("Models.RuledStatsHint"));
+            ImGui.PopStyleColor();
+            ImGuiHelpers.ScaledDummy(2f);
+        }
 
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var valueWidth = 90f * ImGuiHelpers.GlobalScale;
@@ -1356,30 +1403,13 @@ public sealed partial class GmWindow
 
             for (var i = 0; i < defs.Count; i++)
             {
-                var sd = defs[i];
                 ImGui.PushID(1000 + i);
-
-                ImGui.SetNextItemWidth(nameWidth);
-                var name = sd.Name;
-                if (ImGui.InputTextWithHint("##sd_name", Loc.Get("Stat.Name"), ref name, 32))
-                    sd.Name = name;
-                ImGui.SameLine();
-
-                ImGui.SetNextItemWidth(valueWidth);
-                var value = sd.DefaultValue;
-                if (ImGui.InputInt("##sd_value", ref value))
-                    sd.DefaultValue = Math.Clamp(value, -9999, 9999);
-                ImGui.SameLine();
-
-                if (QuietIconButton(FontAwesomeIcon.Times, "sd_del", Loc.Get("Sheets.Delete")))
-                {
-                    defs.RemoveAt(i);
-                    if (defs.Count == 0) tpl.StatDefinitions = null;
-                    ImGui.PopID();
-                    break;
-                }
-
+                var removed = DrawTemplateStatRow(defs[i], ruled.Contains(defs[i].Id), nameWidth, valueWidth, spacing);
                 ImGui.PopID();
+                if (!removed) continue;
+                defs.RemoveAt(i);
+                if (defs.Count == 0) tpl.StatDefinitions = null;
+                break;
             }
         }
         else
@@ -1399,6 +1429,37 @@ public sealed partial class GmWindow
             string.Format(Loc.Get("Sheets.UsedByFmt"), editingTemplateSheetCount));
 
         LayoutControls.EndCard();
+    }
+
+    // Une stat du modèle. Calculée par les règles, elle n'est ni renommée ni retirée ici : elle se règle
+    // sur Ashfall Connect. Rend vrai quand la stat doit être retirée.
+    private static bool DrawTemplateStatRow(StatDefinition sd, bool ruled, float nameWidth, float valueWidth, float spacing)
+    {
+        if (ruled)
+        {
+            var rowX = ImGui.GetCursorPosX();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(MasterEventTheme.TextSecondary, TextFit.Fit(sd.Name, nameWidth));
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("Models.RuledStat"));
+            ImGui.SameLine();
+            ImGui.SetCursorPosX(rowX + nameWidth + spacing);
+            ImGui.TextColored(MasterEventTheme.TextDim, sd.DefaultValue.ToString());
+            return false;
+        }
+
+        ImGui.SetNextItemWidth(nameWidth);
+        var name = sd.Name;
+        if (ImGui.InputTextWithHint("##sd_name", Loc.Get("Stat.Name"), ref name, 32))
+            sd.Name = name;
+        ImGui.SameLine();
+
+        ImGui.SetNextItemWidth(valueWidth);
+        var value = sd.DefaultValue;
+        if (ImGui.InputInt("##sd_value", ref value))
+            sd.DefaultValue = Math.Clamp(value, -9999, 9999);
+        ImGui.SameLine();
+
+        return QuietIconButton(FontAwesomeIcon.Times, "sd_del", Loc.Get("Sheets.Delete"));
     }
 
     private static void DrawTemplateCountersCard(EventTemplate tpl)
@@ -1477,33 +1538,9 @@ public sealed partial class GmWindow
         var rowStart = ImGui.GetCursorPosX();
         var rowWidth = ImGui.GetContentRegionAvail().X - MasterEventTheme.ListRightMargin;
 
-        // Abonnement : lecture seule. Se désabonner au début, après confirmation ; Fermer à la fin.
         if (editingTemplate.IsSubscription)
         {
-            if (ConfirmInline.IsOpen(TemplateEditorUnsubscribeId))
-            {
-                var question = string.Format(Loc.Get("Models.UnsubscribeConfirmFmt"), editingTemplate.Name);
-                if (ConfirmInline.DrawQuestion(TemplateEditorUnsubscribeId, question, Loc.Get("Models.Unsubscribe")))
-                {
-                    UnsubscribeTemplate(editingTemplate.Name);
-                    editingTemplate = null;
-                    editingTemplateName = null;
-                }
-                return;
-            }
-
-            var unsubLabel = Loc.Get("Models.Unsubscribe");
-            if (Buttons.Destructive(unsubLabel + "##unsub_tpl", TextButtonWidth(unsubLabel) + 12f * scale))
-                ConfirmInline.Open(TemplateEditorUnsubscribeId);
-
-            var closeLabel = Loc.Get("Sheets.Close");
-            var closeWidth = TextButtonWidth(closeLabel) + 24f * scale;
-            AlignBarEnd(rowStart, rowWidth, closeWidth);
-            if (QuietButton(closeLabel + "##close_tpl", closeWidth))
-            {
-                editingTemplate = null;
-                editingTemplateName = null;
-            }
+            DrawSubscriptionEditorBar(editingTemplate, rowStart, rowWidth);
             return;
         }
 
@@ -1530,59 +1567,90 @@ public sealed partial class GmWindow
         if (isOwnerPublished)
         {
             if (TintedButton(publishLabel + "##publish_tpl", publishWidth))
-            {
-                // Capture des références non-null pour le closure (editingTemplate est le field).
-                var tpl = editingTemplate!;
-                var localName = editingTemplateName;
-                _ = Task.Run(async () =>
-                {
-                    var leaderToken = configuration.EnsureLeaderToken();
-                    var newVersion = await SessionManager.PublishTemplateUpdateAsync(tpl, configuration.RelayServerUrl, leaderToken);
-                    if (newVersion != null)
-                    {
-                        tpl.SourceVersion = newVersion.Value;
-                        if (localName != null && tpl.Name != localName)
-                            session.DeleteTemplate(localName);
-                        session.SaveTemplate(tpl);
-                        ShowTabNotice(Tab.Profiles, string.Format(Loc.Get("Models.Published"), tpl.Name, newVersion.Value));
-                    }
-                    else
-                    {
-                        ShowTabNotice(Tab.Profiles, Loc.Get("Models.PublishError"), isError: true);
-                    }
-                });
-            }
+                PublishTemplateUpdate(editingTemplate, editingTemplateName);
             ImGui.SameLine();
         }
 
         if (PrimaryButton(saveLabel + "##save_tpl", saveWidth))
+            SaveEditingTemplate(editingTemplate);
+    }
+
+    // Abonnement : lecture seule. Se désabonner au début, après confirmation ; Fermer à la fin.
+    private void DrawSubscriptionEditorBar(EventTemplate tpl, float rowStart, float rowWidth)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        if (ConfirmInline.IsOpen(TemplateEditorUnsubscribeId))
         {
-            var previousName = editingTemplateName;
-            if (previousName != null && editingTemplate.Name != previousName)
-                session.DeleteTemplate(previousName);
-            session.SaveTemplate(editingTemplate);
-
-            // Le modèle enregistré est celui qui est actif : ses nouvelles règles
-            // s'appliquent tout de suite, au MJ comme aux joueurs.
-            if (session.RefreshActiveTemplate(editingTemplate, previousName))
+            var question = string.Format(Loc.Get("Models.UnsubscribeConfirmFmt"), tpl.Name);
+            if (ConfirmInline.DrawQuestion(TemplateEditorUnsubscribeId, question, Loc.Get("Models.Unsubscribe")))
             {
-                configuration.SetActiveTemplateName(editingTemplate.Name);
-                configuration.Save();
+                UnsubscribeTemplate(tpl.Name);
+                editingTemplate = null;
+                editingTemplateName = null;
             }
+            return;
+        }
 
-            // Les profils créés avec ce modèle reçoivent ses nouvelles stats.
-            var syncReports = session.SyncSheetsWithTemplate(editingTemplate, previousName);
-            ShowTabNotice(Tab.Profiles, syncReports.Count switch
-            {
-                0 => string.Format(Loc.Get("Sheets.TemplateSavedFmt"), editingTemplate.Name),
-                1 => string.Format(Loc.Get("Sheets.SyncedOneFmt"), syncReports[0].Sheet),
-                _ => string.Format(Loc.Get("Sheets.SyncedManyFmt"), syncReports.Count,
-                    string.Join(", ", syncReports.Select(r => r.Sheet))),
-            });
+        var unsubLabel = Loc.Get("Models.Unsubscribe");
+        if (Buttons.Destructive(unsubLabel + "##unsub_tpl", TextButtonWidth(unsubLabel) + 12f * scale))
+            ConfirmInline.Open(TemplateEditorUnsubscribeId);
 
+        var closeLabel = Loc.Get("Sheets.Close");
+        var closeWidth = TextButtonWidth(closeLabel) + 24f * scale;
+        AlignBarEnd(rowStart, rowWidth, closeWidth);
+        if (QuietButton(closeLabel + "##close_tpl", closeWidth))
+        {
             editingTemplate = null;
             editingTemplateName = null;
         }
+    }
+
+    private void PublishTemplateUpdate(EventTemplate tpl, string? localName)
+    {
+        _ = Task.Run(async () =>
+        {
+            var leaderToken = configuration.EnsureLeaderToken();
+            var newVersion = await SessionManager.PublishTemplateUpdateAsync(tpl, configuration.RelayServerUrl, leaderToken);
+            if (newVersion == null)
+            {
+                ShowTabNotice(Tab.Profiles, Loc.Get("Models.PublishError"), isError: true);
+                return;
+            }
+            tpl.SourceVersion = newVersion.Value;
+            if (localName != null && tpl.Name != localName)
+                session.DeleteTemplate(localName);
+            session.SaveTemplate(tpl);
+            ShowTabNotice(Tab.Profiles, string.Format(Loc.Get("Models.Published"), tpl.Name, newVersion.Value));
+        });
+    }
+
+    private void SaveEditingTemplate(EventTemplate tpl)
+    {
+        var previousName = editingTemplateName;
+        if (previousName != null && tpl.Name != previousName)
+            session.DeleteTemplate(previousName);
+        session.SaveTemplate(tpl);
+
+        // Le modèle enregistré est celui qui est actif : ses nouvelles règles
+        // s'appliquent tout de suite, au MJ comme aux joueurs.
+        if (session.RefreshActiveTemplate(tpl, previousName))
+        {
+            configuration.SetActiveTemplateName(tpl.Name);
+            configuration.Save();
+        }
+
+        // Les profils créés avec ce modèle reçoivent ses nouvelles stats.
+        var syncReports = session.SyncSheetsWithTemplate(tpl, previousName);
+        ShowTabNotice(Tab.Profiles, syncReports.Count switch
+        {
+            0 => string.Format(Loc.Get("Sheets.TemplateSavedFmt"), tpl.Name),
+            1 => string.Format(Loc.Get("Sheets.SyncedOneFmt"), syncReports[0].Sheet),
+            _ => string.Format(Loc.Get("Sheets.SyncedManyFmt"), syncReports.Count,
+                string.Join(", ", syncReports.Select(r => r.Sheet))),
+        });
+
+        editingTemplate = null;
+        editingTemplateName = null;
     }
 
     // Bouton principal d'une barre d'édition : généreux, sans déborder de la place restante.
@@ -1674,6 +1742,12 @@ public sealed partial class GmWindow
         var mpOff = template != null && !template.ShowMpBar;
         var targetMode = template is { StatResolution: StatResolution.Target };
 
+        if (EditingProgress(profile, template) is { } progression)
+        {
+            DrawProgressSheet(profile, progression, template!, mpOff, targetMode);
+            return;
+        }
+
         DrawSheetVitalsCard(profile, mpOff);
         if (profile.Stats is { Count: > 0 } stats)
             DrawSheetStatsCard(stats, targetMode);
@@ -1681,7 +1755,8 @@ public sealed partial class GmWindow
             DrawSheetCountersCard(counters);
     }
 
-    private void DrawSheetVitalsCard(PlayerSheet profile, bool mpOff)
+    // hpLocked : PV max calculé par les règles d'une fiche v2, affiché sans être saisi.
+    private void DrawSheetVitalsCard(PlayerSheet profile, bool mpOff, bool hpLocked = false)
     {
         LayoutControls.BeginCard(Loc.Get("Sheets.SectionVitals"), FontAwesomeIcon.Heart);
 
@@ -1706,12 +1781,15 @@ public sealed partial class GmWindow
 
         ImGui.SetNextItemWidth(vitalsColumn);
         var hpMax = profile.HpMax;
-        if (ImGui.InputInt("##prof_hpmax", ref hpMax))
+        if (hpLocked) ImGui.BeginDisabled();
+        if (ImGui.InputInt("##prof_hpmax", ref hpMax) && !hpLocked)
         {
             profile.HpMax = Math.Max(1, hpMax);
             if (profile.Hp > profile.HpMax) profile.Hp = profile.HpMax;
             editingDirty = true;
         }
+        if (hpLocked) ImGui.EndDisabled();
+        if (hpLocked && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(Loc.Get("SheetV2.HpComputed"));
 
         if (!mpOff)
         {
@@ -1729,9 +1807,9 @@ public sealed partial class GmWindow
         LayoutControls.EndCard();
     }
 
-    private void DrawSheetStatsCard(List<StatValue> stats, bool targetMode)
+    private void DrawSheetStatsCard(List<StatValue> stats, bool targetMode, string? title = null)
     {
-        LayoutControls.BeginCard($"{Loc.Get("Models.Stats")} ({stats.Count})", FontAwesomeIcon.ChartBar);
+        LayoutControls.BeginCard($"{title ?? Loc.Get("Models.Stats")} ({stats.Count})", FontAwesomeIcon.ChartBar);
 
         ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + LayoutControls.CardContentWidth);
@@ -1854,6 +1932,7 @@ public sealed partial class GmWindow
 
         if (TintedButton(applyLabel + "##apply_prof", applyWidth))
         {
+            WriteEditingProgress(profile);
             session.SavePlayerSheet(profile);
             session.ApplyPlayerSheet(profile);
             ShowTabNotice(Tab.Profiles, string.Format(Loc.Get("Player.ProfileLoaded"), profile.Name));
@@ -1863,6 +1942,7 @@ public sealed partial class GmWindow
 
         if (PrimaryButton(saveLabel + "##save_prof", saveWidth))
         {
+            WriteEditingProgress(profile);
             session.SavePlayerSheet(profile);
             ShowTabNotice(Tab.Profiles, string.Format(Loc.Get("Player.ProfileSaved"), profile.Name));
             editingProfile = null;

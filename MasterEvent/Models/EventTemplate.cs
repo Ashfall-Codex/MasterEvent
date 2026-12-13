@@ -23,6 +23,9 @@ public class EventTemplate
     public int CriticalSuccessThreshold { get; set; }
     public int CriticalFailureThreshold { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CriticalIgnoresModifiers { get; set; }
+
     // Mode de résolution des jets de stat. La valeur par défaut (Modifier) reproduit le
     // comportement additif d'origine : les modèles déjà enregistrés se rechargent sans changer
     // de règles.
@@ -76,6 +79,7 @@ public class EventTemplate
             RollLowerIsBetter = RollLowerIsBetter,
             CriticalSuccessThreshold = CriticalSuccessThreshold,
             CriticalFailureThreshold = CriticalFailureThreshold,
+            CriticalIgnoresModifiers = CriticalIgnoresModifiers,
             StatResolution = StatResolution,
             InitiativeStatId = InitiativeStatId,
             MovementQuota = MovementQuota,
@@ -94,24 +98,26 @@ public class EventTemplate
     }
 
     // Détermine si un jet brut est un succès critique selon les règles du modèle.
-    public bool IsCriticalSuccess(int rawRoll)
+    public bool IsCriticalSuccess(int rawRoll, int diceMax)
     {
         if (CriticalSuccessThreshold <= 0)
-            return RollLowerIsBetter ? rawRoll <= 1 : rawRoll >= DiceMax; // fallback : le meilleur jet possible
+            return RollLowerIsBetter ? rawRoll <= 1 : rawRoll >= diceMax; // fallback : le meilleur jet possible
         return RollLowerIsBetter
             ? rawRoll <= CriticalSuccessThreshold
             : rawRoll >= CriticalSuccessThreshold;
     }
 
     // Détermine si un jet brut est un échec critique selon les règles du modèle.
-    public bool IsCriticalFailure(int rawRoll)
+    public bool IsCriticalFailure(int rawRoll, int diceMax)
     {
         if (CriticalFailureThreshold <= 0)
-            return RollLowerIsBetter ? rawRoll >= DiceMax : rawRoll <= 1; // fallback : le pire jet possible
+            return RollLowerIsBetter ? rawRoll >= diceMax : rawRoll <= 1; // fallback : le pire jet possible
         return RollLowerIsBetter
             ? rawRoll >= CriticalFailureThreshold
             : rawRoll <= CriticalFailureThreshold;
     }
+
+    public bool IsCritical(int rawRoll, int diceMax) => IsCriticalSuccess(rawRoll, diceMax) || IsCriticalFailure(rawRoll, diceMax);
 
     public bool IsSuccess(int rawRoll, int target)
     {

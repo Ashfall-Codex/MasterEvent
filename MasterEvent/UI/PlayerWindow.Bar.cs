@@ -112,6 +112,7 @@ public sealed partial class PlayerWindow
 
     private long lastRollAt;
     private const string FreeRollId = "##free_roll_popup";
+    private int diceTab;
 
     // Un jet part au relais et le premier prend la demande du MJ : le second clic d'un double clic,
     // sur la même tuile ou sur ce que la fenêtre Dés refermée découvre, ne relance rien.
@@ -369,6 +370,12 @@ public sealed partial class PlayerWindow
 
     private void DrawDicePopup()
     {
+        if (!DiceControls.DrawTabs("player_dice_tabs", ref diceTab))
+        {
+            DiceControls.DrawRollHistoryTab(session, maxEntries: 20);
+            return;
+        }
+
         ImGui.TextColored(MasterEventTheme.AccentText, Loc.Get("Player.RollDice"));
         ImGuiHelpers.ScaledDummy(2f);
 
@@ -387,7 +394,7 @@ public sealed partial class PlayerWindow
             DiceControls.DrawDiceTile(Loc.Get("Dice.Other"), null, "player_roll_other", tileWidth, tileHeight,
                 () => FreeRollPopup.Open(FreeRollId));
         }
-        // La fenêtre Dés reste ouverte derrière : son historique montre le jet.
+        // La fenêtre Dés reste ouverte derrière : son onglet Historique montre le jet.
         FreeRollPopup.Draw(FreeRollId, configuration, roll => RollOnce(() => session.RollFree(roll, asGm: false)));
 
         if (local?.Stats is { Count: > 0 } stats)
@@ -396,8 +403,6 @@ public sealed partial class PlayerWindow
             DiceControls.DrawRollStatMenu(stats, "player_dice",
                 statId => RollOnce(() => session.RollDiceForPlayer(session.LocalPlayerHash, statId)), withNoStat: false);
         }
-
-        DiceControls.DrawRollHistory(session, maxEntries: 20, showClearButton: true);
     }
 
     private void DrawMoreMenu()

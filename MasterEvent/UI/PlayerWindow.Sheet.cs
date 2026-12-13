@@ -99,7 +99,7 @@ public sealed partial class PlayerWindow
             HpBar.DrawMpBar(local.Mp, width, session.MpMode, local.MpMax);
         if (local.Counters == null) return;
         foreach (var counter in local.Counters)
-            CounterBar.Draw(counter, width);
+            CounterBar.Draw(counter, width, character: true);
     }
 
     // Partagée avec le détail d'un marqueur.

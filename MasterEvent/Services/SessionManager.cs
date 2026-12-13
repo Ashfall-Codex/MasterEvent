@@ -100,6 +100,7 @@ public class SessionManager(string pluginConfigDir)
         {
             activeTemplate = value;
             VitalLabels.ActiveTemplate = value;
+            ProgressionRules.Active = ProgressionRules.Of(value);
         }
     }
     public TurnState? CurrentTurnState { get; set; }
@@ -816,6 +817,12 @@ public class SessionManager(string pluginConfigDir)
             }
         }
 
+        if (DiceEngine.DropsModifiers(ActiveTemplate, rawRoll, diceMax))
+        {
+            modifier = 0;
+            tempModifier = 0;
+        }
+
         var totalModifier = modifier + tempModifier;
         var outcome = DiceEngine.Resolve(ActiveTemplate, rawRoll, statName != null ? modifier : null, tempModifier);
 
@@ -989,6 +996,12 @@ public class SessionManager(string pluginConfigDir)
         {
             request = pending;
             PendingRollRequest = null;
+            Plugin.Log.Info($"[MasterEvent] Jet en réponse à la demande {pending.Id ?? "sans identifiant"} : dés {pending.Edge ?? "normal"}.");
+        }
+        else if (playerHash == LocalPlayerHash && PendingRollRequest is { } unanswered)
+        {
+            Plugin.Log.Info($"[MasterEvent] Jet hors demande sur {statId ?? "aucune stat"} : la demande {unanswered.Id ?? "sans identifiant"} "
+                + $"attend {unanswered.StatId ?? "aucune stat"}.");
         }
 
         ExecuteRoll(player.Name, player.Stats, player.TempModifier, statId,
@@ -1021,6 +1034,8 @@ public class SessionManager(string pluginConfigDir)
 
         rollCalls.Insert(0, call);
         if (rollCalls.Count > MaxRollCalls) rollCalls.RemoveRange(MaxRollCalls, rollCalls.Count - MaxRollCalls);
+        Plugin.Log.Info($"[MasterEvent] Demande de jet {call.Id} envoyée : {call.StatName}, {call.Entries.Count} joueur(s), "
+            + $"seuil {(call.Hidden ? "caché" : call.CommonThreshold?.ToString() ?? "propre à chacun")}, dés {call.Edge ?? "normal"}, bonus {call.Bonus}.");
 
         foreach (var entry in call.Entries)
             SendRollRequest(call, entry, call.Entries.Count);
@@ -1073,6 +1088,8 @@ public class SessionManager(string pluginConfigDir)
         var statId = ResolveRequestedStat(msg);
         PendingRollRequest = new RollRequest(statId, statName, msg.RollTarget, msg.StatId != null && statId == null,
             msg.RequestId, RollEdge.Normalize(msg.RollEdge), msg.RollBonus ?? 0);
+        Plugin.Log.Info($"[MasterEvent] Demande de jet {msg.RequestId ?? "sans identifiant"} reçue : {statName}, "
+            + $"seuil {msg.RollTarget?.ToString() ?? "caché"}, dés {msg.RollEdge ?? "normal"}, bonus {msg.RollBonus ?? 0}.");
         Plugin.ToastGui.ShowQuest(msg.RollTarget is { } threshold
             ? string.Format(Loc.Get("RollRequest.Toast"), statName, threshold)
             : string.Format(Loc.Get("RollRequest.ToastHidden"), statName));
@@ -1110,6 +1127,8 @@ public class SessionManager(string pluginConfigDir)
     {
         if (msg.RollerHash == null || FindAwaitedEntry(msg) is not { } entry) return;
 
+        Plugin.Log.Info($"[MasterEvent] Réponse de {entry.Name} à la demande {msg.RequestId ?? "sans identifiant"} : "
+            + $"dés {msg.RollEdge ?? "normal"}, jets {(msg.RollEdgeDice is { } dice ? string.Join(" et ", dice) : msg.RollResult.ToString())}.");
         entry.State = RollCallState.Answered;
         entry.Total = msg.RollTotal;
         entry.Success = msg.RollSuccess
@@ -1342,7 +1361,9 @@ public class SessionManager(string pluginConfigDir)
 
     public void SavePlayerSheet(PlayerSheet sheet)
     {
-        CloudSync?.QueueSheetPush(saveManager.SaveSheet(sheet));
+        // Enregistrée d'abord : avec « ?. », un coffre absent sautait aussi l'écriture du fichier.
+        var key = saveManager.SaveSheet(sheet);
+        CloudSync?.QueueSheetPush(key);
     }
 
     public PlayerSheet? LoadPlayerSheet(string name)
@@ -1428,6 +1449,9 @@ public class SessionManager(string pluginConfigDir)
         if (player == null) return;
 
         FollowSheetTemplate(sheet);
+        var rules = string.IsNullOrEmpty(sheet.TemplateName) ? null : ProgressionRules.Of(LoadTemplate(sheet.TemplateName));
+        if (rules != null) Progression.Read(rules, sheet).ApplyTotals(sheet, sheet.Hp >= sheet.HpMax);
+        var ruled = rules?.GeneratedIds() ?? [];
         LoadedSheetName = sheet.StorageKey ?? sheet.Name;
         LoadedSheetDisplayName = sheet.Name;
         player.Hp = sheet.Hp;
@@ -1440,11 +1464,18 @@ public class SessionManager(string pluginConfigDir)
         {
             if (player.Stats != null)
             {
+                // Par Id d'abord ; le nom ne rattrape qu'une stat que la fiche ne vise pas déjà par son Id. Sans
+                // cela, l'ancienne « Force » d'une fiche v2 écrasait la Force calculée, de même nom.
+                var sheetIds = sheet.Stats.Select(s => s.Id).ToHashSet();
                 foreach (var savedStat in sheet.Stats)
                 {
-                    var local = player.Stats.FirstOrDefault(s => s.Id == savedStat.Id || s.Name == savedStat.Name);
+                    var local = player.Stats.FirstOrDefault(s => s.Id == savedStat.Id)
+                                ?? player.Stats.FirstOrDefault(s => s.Name == savedStat.Name && !sheetIds.Contains(s.Id));
                     if (local != null)
+                    {
                         local.Modifier = savedStat.Modifier;
+                        if (ruled.Contains(savedStat.Id) && local.Id == savedStat.Id) local.Name = savedStat.Name;
+                    }
                     else
                         player.Stats.Add(savedStat.DeepCopy());
                 }
@@ -1509,7 +1540,7 @@ public class SessionManager(string pluginConfigDir)
     // Sérialise un EventTemplate vers le payload JSON attendu par le serveur.
     private static Dictionary<string, object?> BuildTemplatePayload(EventTemplate template)
     {
-        return new Dictionary<string, object?>
+        var payload = new Dictionary<string, object?>
         {
             ["Name"] = template.Name,
             ["ShowHpBar"] = template.ShowHpBar,
@@ -1523,6 +1554,7 @@ public class SessionManager(string pluginConfigDir)
             ["RollLowerIsBetter"] = template.RollLowerIsBetter,
             ["CriticalSuccessThreshold"] = template.CriticalSuccessThreshold,
             ["CriticalFailureThreshold"] = template.CriticalFailureThreshold,
+            ["CriticalIgnoresModifiers"] = template.CriticalIgnoresModifiers,
             ["HpLabel"] = template.HpLabel,
             ["MpLabel"] = template.MpLabel,
             ["MovementQuota"] = template.MovementQuota,
@@ -1535,6 +1567,12 @@ public class SessionManager(string pluginConfigDir)
             ["CounterDefinitions"] = template.CounterDefinitions,
             ["StatDefinitions"] = template.StatDefinitions,
         };
+        // Champs d'autres outils (règles de progression d'Ashfall Connect) : sans eux, les abonnés
+        // recevraient les stats calculées sans les règles qui les calculent.
+        if (template.ExtensionData != null)
+            foreach (var (key, value) in template.ExtensionData)
+                payload.TryAdd(key, value);
+        return payload;
     }
 
     public record ExportResult(string Code, int Version);
@@ -2190,11 +2228,12 @@ public class SessionManager(string pluginConfigDir)
                 TemplateSyncHelper.SyncStatsAndCounters(marker.Stats, marker.Counters, template);
             }
 
+            var ruled = ProgressionRules.Of(template)?.GeneratedIds();
             foreach (var player in PartyMembers)
             {
                 player.Stats ??= [];
                 player.Counters ??= [];
-                TemplateSyncHelper.SyncStatsAndCounters(player.Stats, player.Counters, template);
+                TemplateSyncHelper.SyncStatsAndCounters(player.Stats, player.Counters, template, ruled);
             }
 
             NpcTemplateApplier?.Invoke(template);
@@ -2327,22 +2366,73 @@ public class SessionManager(string pluginConfigDir)
             Plugin.ChatGui.Print(string.Format(
                 Loc.Get("Chat.TemplateUpdated"),
                 remote.Name, remote.SourceVersion));
+            PrintSheetSyncReports(syncReports);
+        });
+    }
 
-            if (syncReports.Count > 0)
+    private static void PrintSheetSyncReports(List<(string Sheet, TemplateSyncHelper.SheetSyncReport Report)> reports)
+    {
+        if (reports.Count == 0) return;
+
+        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.SheetsAutoSyncedHeader"), reports.Count));
+        foreach (var (sheetName, r) in reports)
+        {
+            if (r.HasStructureChanges)
             {
                 Plugin.ChatGui.Print(string.Format(
-                    Loc.Get("Chat.SheetsAutoSyncedHeader"),
-                    syncReports.Count));
-                foreach (var (sheetName, r) in syncReports)
-                {
-                    Plugin.ChatGui.Print(string.Format(
-                        Loc.Get("Chat.SheetAutoSyncedLine"),
-                        sheetName,
-                        r.StatsAdded, r.StatsRemoved, r.StatsRenamed,
-                        r.CountersAdded, r.CountersRemoved, r.CountersRenamed));
-                }
+                    Loc.Get("Chat.SheetAutoSyncedLine"),
+                    sheetName,
+                    r.StatsAdded, r.StatsRemoved, r.StatsRenamed,
+                    r.CountersAdded, r.CountersRemoved, r.CountersRenamed));
             }
-        });
+            if (r.ValuesRecomputed > 0)
+                Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.SheetRecomputedLine"), sheetName, r.ValuesRecomputed));
+        }
+    }
+
+    /// Modèle changé hors du jeu (portail, autre poste) et reçu par le coffre : fiches et séance suivent comme
+    /// après un enregistrement dans l'éditeur. Sans cela, une stat retirée du modèle restait sur les fiches, et
+    /// chaque chargement de fiche la rendait au personnage.
+    public void ApplyTemplateFromVault(string name)
+    {
+        var template = LoadTemplate(name);
+        if (template == null) return;
+
+        var reports = SyncSheetsWithTemplate(template, null);
+        // Joueur dans la salle d'un autre MJ, on garde le modèle qu'il diffuse.
+        if (MayChooseTemplate && RefreshActiveTemplate(template, null))
+            RefreshLoadedSheetTotals(template);
+
+        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.TemplateFromVault"), name));
+        PrintSheetSyncReports(reports);
+    }
+
+    // Fiche v2 chargée et tout juste réalignée : ses totaux recalculés passent au personnage en séance. Les autres
+    // stats gardent leur valeur de séance, que le MJ a pu retoucher.
+    private void RefreshLoadedSheetTotals(EventTemplate template)
+    {
+        if (ProgressionRules.Of(template) is not { } rules || LoadedSheetName == null) return;
+        var player = PartyMembers.FirstOrDefault(p => p.Hash == LocalPlayerHash);
+        if (player?.Stats == null) return;
+        var sheet = LoadPlayerSheet(LoadedSheetName);
+        if (sheet?.Stats == null || !string.Equals(sheet.TemplateName, template.Name, StringComparison.Ordinal)) return;
+
+        var generated = rules.GeneratedIds();
+        foreach (var stat in player.Stats.Where(s => generated.Contains(s.Id)))
+        {
+            if (sheet.Stats.FirstOrDefault(s => s.Id == stat.Id) is not { } saved) continue;
+            stat.Modifier = saved.Modifier;
+            stat.Name = saved.Name;
+        }
+        if (sheet.HpMax != player.HpMax)
+        {
+            var follow = player.Hp >= player.HpMax;
+            player.HpMax = sheet.HpMax;
+            player.Hp = follow ? player.HpMax : Math.Min(player.Hp, player.HpMax);
+        }
+
+        SendPlayerStatUpdate();
+        BroadcastPlayerUpdate();
     }
 
     // Vérifie au démarrage si des mises à jour sont disponibles pour les modèles abonnés.
@@ -2403,8 +2493,22 @@ public class SessionManager(string pluginConfigDir)
         ShowMpBar = cache.ShowMpBar;
         ShowShield = cache.ShowShield;
         DiceMax = cache.DiceMax;
-        if (cache.ActiveTemplate != null)
-            ActiveTemplate = cache.ActiveTemplate;
+        if (cache.ActiveTemplate == null) return;
+
+        // Le modèle a pu changer depuis (portail, coffre, éditeur hors séance) : sa version enregistrée l'emporte
+        // sur la copie du cache, et les marqueurs restaurés suivent ses définitions.
+        var saved = LoadTemplate(cache.ActiveTemplate.Name);
+        ActiveTemplate = saved ?? cache.ActiveTemplate;
+        if (saved == null) return;
+
+        RealignRulesWithTemplate();
+        if (saved.StatDefinitions is not { Count: > 0 } && saved.CounterDefinitions is not { Count: > 0 }) return;
+        foreach (var marker in CurrentMarkers.Markers.Where(m => m.HasData))
+        {
+            marker.Stats ??= [];
+            marker.Counters ??= [];
+            TemplateSyncHelper.SyncStatsAndCounters(marker.Stats, marker.Counters, saved);
+        }
     }
 
 
@@ -3083,19 +3187,23 @@ public class SessionManager(string pluginConfigDir)
     // Tout ce que le combat a déjà compté, retiré compris : un participant retiré à la main ne revient pas.
     private readonly HashSet<string> encounterSeen = new(StringComparer.Ordinal);
     private DateTime lastNewcomerScan;
+    private const double NameSettleSeconds = 1.5;
+    private readonly (string? Name, DateTime Since)[] markerNameWatch = new (string?, DateTime)[Constants.WaymarkCount];
+    private readonly bool[] markerOnField = new bool[Constants.WaymarkCount];
+    public void SyncTurnOrderWithField() => SyncTurnOrderWithField(DateTime.UtcNow);
 
-    /// Fait entrer dans le combat en cours les marqueurs et PNJ posés après son lancement,
-    /// chacun avec son propre jet, comme un joueur qui arrive.
-    public void JoinFieldNewcomers()
+    internal void SyncTurnOrderWithField(DateTime now)
     {
         if (CurrentTurnState is not { IsActive: true } state)
         {
             encounterSeen.Clear();
+            Array.Clear(markerNameWatch);
+            Array.Clear(markerOnField);
             return;
         }
 
-        if (!HasGmAccess || (DateTime.UtcNow - lastNewcomerScan).TotalSeconds < 0.5) return;
-        lastNewcomerScan = DateTime.UtcNow;
+        if (!HasGmAccess || (now - lastNewcomerScan).TotalSeconds < 0.5) return;
+        lastNewcomerScan = now;
 
         foreach (var e in state.Entries)
         {
@@ -3103,28 +3211,67 @@ public class SessionManager(string pluginConfigDir)
             if (e.NpcId != null) encounterSeen.Add("n:" + e.NpcId);
         }
 
+        var changed = false;
         var newcomers = new List<TurnEntry>();
         for (var i = 0; i < Constants.WaymarkCount; i++)
-        {
-            var marker = CurrentMarkers.Markers[i];
-            if (!marker.HasData || string.IsNullOrEmpty(marker.Name)) continue;
-            if (state.Entries.Any(e => e.WaymarkIndex == i)) continue;
-            // Le nom dans la clé : une autre créature posée sur la même balise est une nouvelle venue.
-            if (!encounterSeen.Add(MarkerSeenKey(i, marker.Name))) continue;
-            newcomers.Add(new TurnEntry { WaymarkIndex = i, Name = marker.Name });
-        }
-
+            changed |= SyncMarkerLine(state, i, now, newcomers);
         foreach (var npc in NpcParticipantProvider?.Invoke() ?? [])
-        {
-            if (!encounterSeen.Add("n:" + npc.id)) continue;
-            newcomers.Add(new TurnEntry { NpcId = npc.id, Name = npc.name });
-        }
+            changed |= SyncNpcLine(state, npc.id, npc.name, newcomers);
 
         foreach (var entry in newcomers)
         {
             AddTurnParticipant(entry);
             Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.PlayerJoinedEncounter"), entry.Name, entry.Initiative));
         }
+        if (changed && newcomers.Count == 0) BroadcastTurnState();
+    }
+
+    private bool SyncMarkerLine(TurnState state, int waymarkIndex, DateTime now, List<TurnEntry> newcomers)
+    {
+        var marker = CurrentMarkers.Markers[waymarkIndex];
+        var wasOnField = markerOnField[waymarkIndex];
+        markerOnField[waymarkIndex] = marker.HasData;
+        var name = marker.HasData ? marker.Name ?? string.Empty : string.Empty;
+        if (markerNameWatch[waymarkIndex].Name != name) markerNameWatch[waymarkIndex] = (name, now);
+        if (!marker.HasData) return wasOnField && ForgetRemovedMarker(state, waymarkIndex);
+        if (name.Length == 0 || (now - markerNameWatch[waymarkIndex].Since).TotalSeconds < NameSettleSeconds) return false;
+
+        if (state.Entries.FirstOrDefault(e => e.WaymarkIndex == waymarkIndex) is { } present)
+        {
+            if (present.Name == name) return false;
+            present.Name = name;
+            encounterSeen.Add(MarkerSeenKey(waymarkIndex, name));
+            return true;
+        }
+
+        if (encounterSeen.Add(MarkerSeenKey(waymarkIndex, name)))
+            newcomers.Add(new TurnEntry { WaymarkIndex = waymarkIndex, Name = name });
+        return false;
+    }
+
+    private bool ForgetRemovedMarker(TurnState state, int waymarkIndex)
+    {
+        var prefix = MarkerSeenKey(waymarkIndex, string.Empty);
+        encounterSeen.RemoveWhere(key => key.StartsWith(prefix, StringComparison.Ordinal));
+        var index = state.Entries.FindIndex(e => e.WaymarkIndex == waymarkIndex);
+        if (index < 0) return false;
+
+        DetachTurnEntry(state, index);
+        return true;
+    }
+
+    private bool SyncNpcLine(TurnState state, string npcId, string name, List<TurnEntry> newcomers)
+    {
+        if (state.Entries.FirstOrDefault(e => e.NpcId == npcId) is { } present)
+        {
+            if (string.IsNullOrEmpty(name) || present.Name == name) return false;
+            present.Name = name;
+            return true;
+        }
+
+        if (encounterSeen.Add("n:" + npcId))
+            newcomers.Add(new TurnEntry { NpcId = npcId, Name = name });
+        return false;
     }
 
     private static string MarkerSeenKey(int waymarkIndex, string name) => $"m:{waymarkIndex}:{name}";
@@ -3242,6 +3389,12 @@ public class SessionManager(string pluginConfigDir)
         if (CurrentTurnState is not { IsActive: true } state) return;
         if (index < 0 || index >= state.Entries.Count) return;
 
+        DetachTurnEntry(state, index);
+        BroadcastTurnState();
+    }
+
+    private static void DetachTurnEntry(TurnState state, int index)
+    {
         var entry = state.Entries[index];
         state.Entries.RemoveAt(index);
 
@@ -3256,8 +3409,6 @@ public class SessionManager(string pluginConfigDir)
                 state.Groups.RemoveAll(g => g.Id == entry.GroupId);
             }
         }
-
-        BroadcastTurnState();
     }
 
     public void BroadcastTurnState()

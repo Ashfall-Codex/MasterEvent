@@ -41,6 +41,10 @@ public static partial class DiceEngine
         return new RollOutcome(rawRoll, target, template.IsSuccess(rawRoll, target));
     }
 
+    public static bool DropsModifiers(EventTemplate? template, int rawRoll, int diceMax)
+        => template is { CriticalIgnoresModifiers: true, StatResolution: StatResolution.Modifier }
+           && template.IsCritical(rawRoll, diceMax);
+
     public static int Roll(string formula)
     {
         var match = DiceFormulaRegex().Match(formula.Trim());

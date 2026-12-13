@@ -219,30 +219,49 @@ public static class VitalsEditor
     {
         var counters = target.Counters;
         if (counters == null) return;
+        var character = target is PlayerVitals;
 
         for (var ci = 0; ci < counters.Count; ci++)
         {
             var counter = counters[ci];
+            // L'expérience n'a pas de plafond : son maximum suit le rang suivant.
+            var xp = character && CounterBar.IsXp(counter);
 
             if (StepButton(FontAwesomeIcon.Minus, $"cnt_dec_{id}_{ci}"))
             {
                 counter.Value = Math.Max(0, counter.Value - 1);
+                if (xp) CounterBar.SyncXpMax(counter);
                 target.CountersChanged();
             }
             ImGui.SameLine();
-            CounterBar.Draw(counter, BarWidth(), ImGui.GetFrameHeight());
+            CounterBar.Draw(counter, BarWidth(), ImGui.GetFrameHeight(), character);
             ImGui.SameLine();
             if (StepButton(FontAwesomeIcon.Plus, $"cnt_inc_{id}_{ci}"))
             {
-                counter.Value = Math.Min(counter.Max, counter.Value + 1);
+                counter.Value = xp ? Math.Min(MaxXp, counter.Value + 1) : Math.Min(counter.Max, counter.Value + 1);
+                if (xp) CounterBar.SyncXpMax(counter);
                 target.CountersChanged();
             }
             ImGui.SameLine();
 
             var popupId = $"cnt_popup_{id}_{ci}";
-            if (Buttons.QuietIcon(FontAwesomeIcon.Pen, $"cnt_edit_{id}_{ci}", Loc.Get("Counter.Edit")))
+            if (Buttons.QuietIcon(FontAwesomeIcon.Pen, $"cnt_edit_{id}_{ci}", Loc.Get(xp ? "Counter.EditXp" : "Counter.Edit")))
                 ImGui.OpenPopup(popupId);
-            if (ImGui.BeginPopup(popupId))
+            if (xp && ImGui.BeginPopup(popupId))
+            {
+                ImGui.TextUnformatted(Loc.Get("Counter.EditXp"));
+                ImGui.Separator();
+                var total = counter.Value;
+                ImGui.SetNextItemWidth(110f * ImGuiHelpers.GlobalScale);
+                if (ImGui.InputInt($"##cnt_xp_{id}_{ci}", ref total, 1, 10))
+                {
+                    counter.Value = Math.Clamp(total, 0, MaxXp);
+                    CounterBar.SyncXpMax(counter);
+                    target.CountersChanged();
+                }
+                ImGui.EndPopup();
+            }
+            else if (!xp && ImGui.BeginPopup(popupId))
             {
                 ImGui.TextUnformatted(Loc.Get("Counter.Edit"));
                 ImGui.Separator();
@@ -259,6 +278,8 @@ public static class VitalsEditor
             }
         }
     }
+
+    private const int MaxXp = 1_000_000;
 
     // Bouton du bonus ponctuel et sa valeur à côté, sur la ligne que l'appelant a choisie.
     public static void DrawTempModifier(IVitalsTarget target, string id)

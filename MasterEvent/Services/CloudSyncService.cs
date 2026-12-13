@@ -36,6 +36,9 @@ public sealed class CloudSyncService : IDisposable
     // Le NotesStore, lui, est PARTAGÉ avec la fenêtre de notes, contrairement aux deux managers
     // ci-dessus : la fenêtre garde le texte en mémoire, un second exemplaire lui masquerait ce
     // qui arrive du coffre. `ApplyRemote` ne marque rien comme modifié, donc aucune boucle.
+    /// Modèles réellement changés par un pull, appelé hors du thread du jeu.
+    public Action<IReadOnlyList<string>>? TemplatesReceived { get; set; }
+
     public CloudSyncService(Configuration configuration, string pluginConfigDir, NotesStore notesStore)
     {
         this.configuration = configuration;
@@ -389,6 +392,7 @@ public sealed class CloudSyncService : IDisposable
         if (payload is null) return;
 
         var applied = 0;
+        var changedTemplates = new List<string>();
         foreach (var doc in payload.documents)
         {
             if (doc.deleted)
@@ -413,7 +417,11 @@ public sealed class CloudSyncService : IDisposable
                     if (template is null) continue;
                     // Le nom du document fait autorité : c'est lui qui a servi de clé côté serveur.
                     template.Name = doc.name;
+                    var before = templateManager.LoadTemplate(doc.name);
                     templateManager.SaveTemplate(template);
+                    // Le coffre renvoie aussi nos propres envois : seul un modèle qui a changé réaligne fiches et séance.
+                    if (before == null || JsonSerializer.Serialize(before) != JsonSerializer.Serialize(template))
+                        changedTemplates.Add(doc.name);
                 }
                 else if (doc.kind == KindNote)
                 {
@@ -443,6 +451,7 @@ public sealed class CloudSyncService : IDisposable
 
         if (applied > 0)
             Plugin.Log.Information($"[CloudSync] {applied} élément(s) récupéré(s) depuis le cloud.");
+        if (changedTemplates.Count > 0) TemplatesReceived?.Invoke(changedTemplates);
     }
 
     /// Premier envoi complet après la liaison d'un compte : tout ce qui existe en local part

@@ -73,7 +73,7 @@ public sealed class PlayerSheetWindow : MasterEventWindowBase
         if (player.Counters != null)
         {
             foreach (var counter in player.Counters)
-                CounterBar.Draw(counter, LayoutControls.CardContentWidth);
+                CounterBar.Draw(counter, LayoutControls.CardContentWidth, character: true);
         }
 
         if (player.TempModifier != 0)

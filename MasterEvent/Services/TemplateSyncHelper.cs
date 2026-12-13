@@ -12,11 +12,14 @@ public static class TemplateSyncHelper
         int StatsRenamed,
         int CountersAdded,
         int CountersRemoved,
-        int CountersRenamed)
+        int CountersRenamed,
+        int ValuesRecomputed = 0)
     {
-        public bool HasChanges =>
+        public bool HasStructureChanges =>
             StatsAdded > 0 || StatsRemoved > 0 || StatsRenamed > 0 ||
             CountersAdded > 0 || CountersRemoved > 0 || CountersRenamed > 0;
+
+        public bool HasChanges => HasStructureChanges || ValuesRecomputed > 0;
     }
 
     // Aligne la fiche avec les définitions du modèle, sans toucher à HpMax/MpMax ni aux valeurs
@@ -24,11 +27,17 @@ public static class TemplateSyncHelper
     {
         sheet.Stats ??= new List<StatValue>();
         sheet.Counters ??= new List<CustomCounter>();
-        return SyncStatsAndCounters(sheet.Stats, sheet.Counters, template);
+        var rules = ProgressionRules.Of(template);
+        var report = SyncStatsAndCounters(sheet.Stats, sheet.Counters, template, rules?.GeneratedIds());
+        // Fiche v2 : une stat ajoutée par le modèle prend son total d'après les règles, pas la valeur par défaut.
+        if (rules != null)
+            report = report with { ValuesRecomputed = Progression.Read(rules, sheet).ApplyTotals(sheet, sheet.Hp >= sheet.HpMax) };
+        return report;
     }
 
+    /// <param name="ruled">Stats calculées d'une fiche v2 : leur nom peut porter l'attribut, « Acrobaties (Dex) ».</param>
     public static SheetSyncReport SyncStatsAndCounters(
-        List<StatValue> stats, List<CustomCounter> counters, EventTemplate template)
+        List<StatValue> stats, List<CustomCounter> counters, EventTemplate template, IReadOnlySet<string>? ruled = null)
     {
         var statsAdded = 0;
         var statsRenamed = 0;
@@ -50,7 +59,8 @@ public static class TemplateSyncHelper
                     stats.Add(def.ToStatValue());
                     statsAdded++;
                 }
-                else if (existing.Name != def.Name)
+                else if (existing.Name != def.Name
+                         && !(ruled?.Contains(def.Id) == true && existing.Name.StartsWith(def.Name + " (", System.StringComparison.Ordinal) && existing.Name.EndsWith(')')))
                 {
                     existing.Name = def.Name;
                     statsRenamed++;

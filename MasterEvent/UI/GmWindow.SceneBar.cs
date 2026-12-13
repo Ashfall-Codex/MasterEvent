@@ -35,7 +35,7 @@ public sealed partial class GmWindow
         }
 
         var members = session.PartyMembers.ToList();
-        var chips = BuildSceneChips(gmAccess, combat, members);
+        var chips = BuildSceneChips(gmAccess, members);
         var icons = SceneBarIcons(gmAccess, combat);
 
         // Le nom de qui joue se coupe pour que l'action principale tienne toujours sur sa ligne.
@@ -66,7 +66,7 @@ public sealed partial class GmWindow
         SessionBar.End();
     }
 
-    private List<SessionBar.Chip> BuildSceneChips(bool gmAccess, bool combat, List<PlayerData> members)
+    private List<SessionBar.Chip> BuildSceneChips(bool gmAccess, List<PlayerData> members)
     {
         var chips = new List<SessionBar.Chip>();
         var (linkIcon, linkColor, linkText) = LinkStatus.Describe(session.LinkState, session.ConnectedPlayerCount);
@@ -90,11 +90,11 @@ public sealed partial class GmWindow
                 tooltip, openSession));
         }
 
-        if (gmAccess && !combat)
+        if (gmAccess)
         {
             chips.Add(new SessionBar.Chip("ambiance", FontAwesomeIcon.CloudSunRain, MasterEventTheme.TextSecondary,
                 SceneAmbianceText(), MasterEventTheme.TextStrong, null, Loc.Get("Scene.AmbianceTooltip"),
-                () => activeTab = Tab.Weather));
+                () => ImGui.OpenPopup("##scene_ambiance_popup")));
         }
 
         // Mêmes droits que le badge de la barre latérale et l'ancien écran Groupe.
@@ -198,6 +198,14 @@ public sealed partial class GmWindow
             ImGui.EndPopup();
         }
 
+        ImGui.SetNextWindowSize(new Vector2(360f * scale, 0));
+        if (ImGui.BeginPopup("##scene_ambiance_popup"))
+        {
+            if (!gmAccess) ImGui.CloseCurrentPopup();
+            DrawAmbiancePopup();
+            ImGui.EndPopup();
+        }
+
         ImGui.SetNextWindowSize(new Vector2(380f * scale, 0));
         if (ImGui.BeginPopup("##scene_pending_popup"))
         {
@@ -210,8 +218,11 @@ public sealed partial class GmWindow
         ImGui.SetNextWindowSize(new Vector2(320f * scale, 0));
         if (ImGui.BeginPopup("##roll_history_popup"))
         {
-            DrawGmFreeRoll();
-            DiceControls.DrawRollHistory(session, maxEntries: 20, showClearButton: true);
+            if (DiceControls.DrawTabs("gm_dice_tabs", ref diceTab))
+                DrawGmFreeRoll();
+            else
+                DiceControls.DrawRollHistoryTab(session, maxEntries: 20);
+
             ImGui.EndPopup();
         }
 
