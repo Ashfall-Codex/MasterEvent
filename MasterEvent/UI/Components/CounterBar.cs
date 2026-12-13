@@ -23,8 +23,9 @@ public static class CounterBar
     /// <param name="character">Compteur d'un personnage : celui d'expérience montre alors son rang.</param>
     public static void Draw(CustomCounter counter, float width, float height = 0, bool character = false)
     {
+        // Même hauteur que la barre de vie : le texte tient dans la barre.
         if (height <= 0)
-            height = 12f * ImGuiHelpers.GlobalScale;
+            height = 14f * ImGuiHelpers.GlobalScale;
 
         if (character && IsXp(counter))
         {
@@ -63,15 +64,19 @@ public static class CounterBar
                 : string.Format(Loc.Get("CounterBar.XpTooltipFmt"), rankName, xp, next.Xp - xp, nextName));
     }
 
+    // Fond teinté de la couleur du compteur et liseré : la partie vide reste visible sur une carte sombre.
     private static Vector2 Track(CustomCounter counter, float width, float height, float ratio)
     {
         var min = ImGui.GetCursorScreenPos();
+        var max = min + new Vector2(width, height);
         var dl = ImGui.GetWindowDrawList();
-        var rounding = 4f * ImGuiHelpers.GlobalScale;
-        dl.AddRectFilled(min, min + new Vector2(width, height), ImGui.GetColorU32(new Vector4(0.15f, 0.15f, 0.15f, 1f)), rounding);
+        var rounding = 3f * ImGuiHelpers.GlobalScale;
+        var color = new Vector4(counter.ColorR, counter.ColorG, counter.ColorB, 1f);
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(color.X * 0.22f, color.Y * 0.22f, color.Z * 0.22f, 0.95f)), rounding);
         var fill = width * Math.Clamp(ratio, 0f, 1f);
         if (fill > 0f)
-            dl.AddRectFilled(min, min + new Vector2(fill, height), ImGui.GetColorU32(new Vector4(counter.ColorR, counter.ColorG, counter.ColorB, 1f)), rounding);
+            dl.AddRectFilled(min, min + new Vector2(fill, height), ImGui.GetColorU32(color), rounding);
+        dl.AddRect(min, max, ImGui.GetColorU32(color with { W = 0.55f }), rounding, ImDrawFlags.None, Math.Max(1f, ImGuiHelpers.GlobalScale));
         return min;
     }
 
