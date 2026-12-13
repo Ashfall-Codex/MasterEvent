@@ -679,7 +679,7 @@
     <value>Envoyer</value>
   </data>
   <data name="Chat.TemplateUpdated" xml:space="preserve">
-    <value>[MasterEvent] Mod&#232;le «&#160;{0}&#160;» mis &#224; jour (v{1}).</value>
+    <value>[MasterEvent] Modèle « {0} » mis à jour (révision {1}).</value>
   </data>
   <data name="Chat.TemplateAffectsSheets" xml:space="preserve">
     <value>[MasterEvent] ⚠ {0} fiche(s) RP li&#233;e(s) &#224; ce mod&#232;le &#224; v&#233;rifier&#160;: {1}</value>
@@ -1112,13 +1112,13 @@ Désactivez pour rester connecté en instance.</value>
     <value>Impossible d'importer le mod&#232;le. V&#233;rifiez le code.</value>
   </data>
   <data name="Models.ReadOnlyBanner" xml:space="preserve">
-    <value>Mod&#232;le abonn&#233; - code {0}, version {1}</value>
+    <value>Modèle abonné - code {0}, révision {1}</value>
   </data>
   <data name="Models.SubscribedSection" xml:space="preserve">
     <value>Mod&#232;les abonn&#233;s</value>
   </data>
   <data name="Models.PublishedBanner" xml:space="preserve">
-    <value>Mod&#232;le publi&#233;, code {0}, version {1}</value>
+    <value>Modèle publié, code {0}, révision {1}</value>
   </data>
   <data name="Models.Unsubscribe" xml:space="preserve">
     <value>Se d&#233;sabonner</value>
@@ -2257,7 +2257,7 @@ Désactivez pour rester connecté en instance.</value>
     <value>Salle</value>
   </data>
   <data name="Sheets.PublishedFmt" xml:space="preserve">
-    <value>Publié v{0}</value>
+    <value>Publié, révision {0}</value>
   </data>
   <data name="Sheets.Rebroadcast" xml:space="preserve">
     <value>Rediffuser</value>
@@ -3854,5 +3854,161 @@ Désactivez pour rester connecté en instance.</value>
   </data>
   <data name="RollCall.Reveal" xml:space="preserve">
     <value>Révéler</value>
+  </data>
+  <data name="SheetV2.Abilities" xml:space="preserve">
+    <value>Capacités personnelles</value>
+  </data>
+  <data name="SheetV2.AbilitiesCountFmt" xml:space="preserve">
+    <value>{0} / {1} selon le rang</value>
+  </data>
+  <data name="SheetV2.AbilitiesHint" xml:space="preserve">
+    <value>Le nombre de capacités suit le rang. Le MJ applique leurs effets en séance.</value>
+  </data>
+  <data name="SheetV2.AbilityEffect" xml:space="preserve">
+    <value>Effet</value>
+  </data>
+  <data name="SheetV2.AbilityName" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="SheetV2.AbilityUses" xml:space="preserve">
+    <value>1× par combat</value>
+  </data>
+  <data name="SheetV2.AddAbility" xml:space="preserve">
+    <value>Ajouter une capacité</value>
+  </data>
+  <data name="SheetV2.AddPointFmt" xml:space="preserve">
+    <value>Ajouter un point : {0}</value>
+  </data>
+  <data name="SheetV2.Attributes" xml:space="preserve">
+    <value>Attributs</value>
+  </data>
+  <data name="SheetV2.Badge" xml:space="preserve">
+    <value>v2</value>
+  </data>
+  <data name="SheetV2.BadgeTooltip" xml:space="preserve">
+    <value>Fiche v2 : règles de progression (classes, rangs, expérience), réglées sur Ashfall Connect</value>
+  </data>
+  <data name="SheetV2.Character" xml:space="preserve">
+    <value>Personnage</value>
+  </data>
+  <data name="SheetV2.Class" xml:space="preserve">
+    <value>Classe</value>
+  </data>
+  <data name="SheetV2.CombatBaseFmt" xml:space="preserve">
+    <value>{0} de base</value>
+  </data>
+  <data name="SheetV2.Experience" xml:space="preserve">
+    <value>Expérience</value>
+  </data>
+  <data name="SheetV2.HpComputed" xml:space="preserve">
+    <value>Calculé par les règles du modèle : PV du rôle plus l'attribut lié</value>
+  </data>
+  <data name="SheetV2.HpDetailFmt" xml:space="preserve">
+    <value>{0} du rôle + {1}</value>
+  </data>
+  <data name="SheetV2.LegacyDone" xml:space="preserve">
+    <value>Valeurs reprises. Vérifiez-les, puis enregistrez la fiche.</value>
+  </data>
+  <data name="SheetV2.LegacyFmt" xml:space="preserve">
+    <value>Cette fiche a des valeurs saisies avant les règles du modèle (attributs : {0}, compétences : {1}). Les compétences y sont des totaux, l'attribut lié en est retiré.</value>
+  </data>
+  <data name="SheetV2.LegacyImport" xml:space="preserve">
+    <value>Reprendre ces valeurs</value>
+  </data>
+  <data name="SheetV2.MainAttribute" xml:space="preserve">
+    <value>Attribut d'attaque de la classe</value>
+  </data>
+  <data name="SheetV2.MaxRank" xml:space="preserve">
+    <value>Rang maximal</value>
+  </data>
+  <data name="SheetV2.NextRankFmt" xml:space="preserve">
+    <value>{0} à {1} XP</value>
+  </data>
+  <data name="SheetV2.NoAttributes" xml:space="preserve">
+    <value>Le modèle ne définit pas d'attribut.</value>
+  </data>
+  <data name="SheetV2.NoClass" xml:space="preserve">
+    <value>Aucune classe</value>
+  </data>
+  <data name="SheetV2.NoIdentity" xml:space="preserve">
+    <value>Ni classe ni origine pour l'instant</value>
+  </data>
+  <data name="SheetV2.NoRole" xml:space="preserve">
+    <value>Aucun rôle</value>
+  </data>
+  <data name="SheetV2.NoXpCounter" xml:space="preserve">
+    <value>Le modèle ne désigne pas de compteur d'expérience.</value>
+  </data>
+  <data name="SheetV2.Origin" xml:space="preserve">
+    <value>Origine</value>
+  </data>
+  <data name="SheetV2.OriginHint" xml:space="preserve">
+    <value>Race, peuple...</value>
+  </data>
+  <data name="SheetV2.OtherStats" xml:space="preserve">
+    <value>Autres stats</value>
+  </data>
+  <data name="SheetV2.PickClass" xml:space="preserve">
+    <value>Choisissez une classe</value>
+  </data>
+  <data name="SheetV2.PickRole" xml:space="preserve">
+    <value>Choisissez un rôle</value>
+  </data>
+  <data name="SheetV2.PointsFmt" xml:space="preserve">
+    <value>{0} / {1} points</value>
+  </data>
+  <data name="SheetV2.PointsLeftFmt" xml:space="preserve">
+    <value>{0} à répartir</value>
+  </data>
+  <data name="SheetV2.PointsOver" xml:space="preserve">
+    <value>trop dépensés</value>
+  </data>
+  <data name="SheetV2.RemoveAbility" xml:space="preserve">
+    <value>Retirer la capacité</value>
+  </data>
+  <data name="SheetV2.RemovePointFmt" xml:space="preserve">
+    <value>Retirer un point : {0}</value>
+  </data>
+  <data name="SheetV2.Role" xml:space="preserve">
+    <value>Rôle</value>
+  </data>
+  <data name="SheetV2.RoleOfClassFmt" xml:space="preserve">
+    <value>Celui de la classe ({0})</value>
+  </data>
+  <data name="SheetV2.Skills" xml:space="preserve">
+    <value>Compétences générales</value>
+  </data>
+  <data name="SheetV2.TemplateFmt" xml:space="preserve">
+    <value>Fiche v2 · modèle « {0} »</value>
+  </data>
+  <data name="SheetV2.TemplateRevisionFmt" xml:space="preserve">
+    <value>Fiche v2 · modèle « {0} », révision {1}</value>
+  </data>
+  <data name="SheetV2.UnnamedAttribute" xml:space="preserve">
+    <value>Attribut sans nom</value>
+  </data>
+  <data name="SheetV2.UnnamedClass" xml:space="preserve">
+    <value>Classe sans nom</value>
+  </data>
+  <data name="SheetV2.UnnamedRank" xml:space="preserve">
+    <value>Rang sans nom</value>
+  </data>
+  <data name="SheetV2.UnnamedRole" xml:space="preserve">
+    <value>Rôle sans nom</value>
+  </data>
+  <data name="SheetV2.UnnamedSkill" xml:space="preserve">
+    <value>Compétence sans nom</value>
+  </data>
+  <data name="SheetV2.UnnamedValue" xml:space="preserve">
+    <value>Valeur sans nom</value>
+  </data>
+  <data name="SheetV2.XpFmt" xml:space="preserve">
+    <value>{0} XP</value>
+  </data>
+  <data name="Sheets.RevisionFmt" xml:space="preserve">
+    <value>révision {0}</value>
+  </data>
+  <data name="Chat.SheetRecomputedLine" xml:space="preserve">
+    <value>[MasterEvent]   • {0} : {1} total(aux) recalculé(s) d'après les règles</value>
   </data>
 </root>

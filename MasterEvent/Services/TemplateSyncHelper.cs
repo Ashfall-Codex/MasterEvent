@@ -12,11 +12,14 @@ public static class TemplateSyncHelper
         int StatsRenamed,
         int CountersAdded,
         int CountersRemoved,
-        int CountersRenamed)
+        int CountersRenamed,
+        int ValuesRecomputed = 0)
     {
-        public bool HasChanges =>
+        public bool HasStructureChanges =>
             StatsAdded > 0 || StatsRemoved > 0 || StatsRenamed > 0 ||
             CountersAdded > 0 || CountersRemoved > 0 || CountersRenamed > 0;
+
+        public bool HasChanges => HasStructureChanges || ValuesRecomputed > 0;
     }
 
     // Aligne la fiche avec les définitions du modèle, sans toucher à HpMax/MpMax ni aux valeurs
@@ -24,7 +27,11 @@ public static class TemplateSyncHelper
     {
         sheet.Stats ??= new List<StatValue>();
         sheet.Counters ??= new List<CustomCounter>();
-        return SyncStatsAndCounters(sheet.Stats, sheet.Counters, template);
+        var report = SyncStatsAndCounters(sheet.Stats, sheet.Counters, template);
+        // Fiche v2 : une stat ajoutée par le modèle prend son total d'après les règles, pas la valeur par défaut.
+        if (ProgressionRules.Of(template) is { } rules)
+            report = report with { ValuesRecomputed = Progression.Read(rules, sheet).ApplyTotals(sheet, sheet.Hp >= sheet.HpMax) };
+        return report;
     }
 
     public static SheetSyncReport SyncStatsAndCounters(

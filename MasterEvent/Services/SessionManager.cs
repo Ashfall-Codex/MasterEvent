@@ -2360,11 +2360,16 @@ public class SessionManager(string pluginConfigDir)
                     syncReports.Count));
                 foreach (var (sheetName, r) in syncReports)
                 {
-                    Plugin.ChatGui.Print(string.Format(
-                        Loc.Get("Chat.SheetAutoSyncedLine"),
-                        sheetName,
-                        r.StatsAdded, r.StatsRemoved, r.StatsRenamed,
-                        r.CountersAdded, r.CountersRemoved, r.CountersRenamed));
+                    if (r.HasStructureChanges)
+                    {
+                        Plugin.ChatGui.Print(string.Format(
+                            Loc.Get("Chat.SheetAutoSyncedLine"),
+                            sheetName,
+                            r.StatsAdded, r.StatsRemoved, r.StatsRenamed,
+                            r.CountersAdded, r.CountersRemoved, r.CountersRenamed));
+                    }
+                    if (r.ValuesRecomputed > 0)
+                        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.SheetRecomputedLine"), sheetName, r.ValuesRecomputed));
                 }
             }
         });

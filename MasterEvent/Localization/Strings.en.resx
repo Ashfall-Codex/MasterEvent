@@ -647,7 +647,7 @@
     <value>Send</value>
   </data>
   <data name="Chat.TemplateUpdated" xml:space="preserve">
-    <value>[MasterEvent] Template "{0}" updated (v{1}).</value>
+    <value>[MasterEvent] Template "{0}" updated (revision {1}).</value>
   </data>
   <data name="Chat.TemplateAffectsSheets" xml:space="preserve">
     <value>[MasterEvent] ⚠ {0} RP sheet(s) linked to this template may need review: {1}</value>
@@ -1074,13 +1074,13 @@ Disable to stay connected in instances.</value>
     <value>Template "{0}" imported.</value>
   </data>
   <data name="Models.ReadOnlyBanner" xml:space="preserve">
-    <value>Subscribed template - code {0}, version {1}</value>
+    <value>Subscribed template - code {0}, revision {1}</value>
   </data>
   <data name="Models.SubscribedSection" xml:space="preserve">
     <value>Subscribed templates</value>
   </data>
   <data name="Models.PublishedBanner" xml:space="preserve">
-    <value>Published template, code {0}, version {1}</value>
+    <value>Published template, code {0}, revision {1}</value>
   </data>
   <data name="Models.Unsubscribe" xml:space="preserve">
     <value>Unsubscribe</value>
@@ -2258,7 +2258,7 @@ Disable to stay connected in instances.</value>
     <value>Room</value>
   </data>
   <data name="Sheets.PublishedFmt" xml:space="preserve">
-    <value>Published v{0}</value>
+    <value>Published, revision {0}</value>
   </data>
   <data name="Sheets.Rebroadcast" xml:space="preserve">
     <value>Rebroadcast</value>
@@ -3855,5 +3855,161 @@ Disable to stay connected in instances.</value>
   </data>
   <data name="RollCall.Reveal" xml:space="preserve">
     <value>Reveal</value>
+  </data>
+  <data name="SheetV2.Abilities" xml:space="preserve">
+    <value>Personal abilities</value>
+  </data>
+  <data name="SheetV2.AbilitiesCountFmt" xml:space="preserve">
+    <value>{0} / {1} for the rank</value>
+  </data>
+  <data name="SheetV2.AbilitiesHint" xml:space="preserve">
+    <value>The number of abilities follows the rank. The GM applies their effects during the session.</value>
+  </data>
+  <data name="SheetV2.AbilityEffect" xml:space="preserve">
+    <value>Effect</value>
+  </data>
+  <data name="SheetV2.AbilityName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SheetV2.AbilityUses" xml:space="preserve">
+    <value>1× per fight</value>
+  </data>
+  <data name="SheetV2.AddAbility" xml:space="preserve">
+    <value>Add an ability</value>
+  </data>
+  <data name="SheetV2.AddPointFmt" xml:space="preserve">
+    <value>Add a point: {0}</value>
+  </data>
+  <data name="SheetV2.Attributes" xml:space="preserve">
+    <value>Attributes</value>
+  </data>
+  <data name="SheetV2.Badge" xml:space="preserve">
+    <value>v2</value>
+  </data>
+  <data name="SheetV2.BadgeTooltip" xml:space="preserve">
+    <value>v2 sheet: progression rules (classes, ranks, experience), set up on Ashfall Connect</value>
+  </data>
+  <data name="SheetV2.Character" xml:space="preserve">
+    <value>Character</value>
+  </data>
+  <data name="SheetV2.Class" xml:space="preserve">
+    <value>Class</value>
+  </data>
+  <data name="SheetV2.CombatBaseFmt" xml:space="preserve">
+    <value>{0} base</value>
+  </data>
+  <data name="SheetV2.Experience" xml:space="preserve">
+    <value>Experience</value>
+  </data>
+  <data name="SheetV2.HpComputed" xml:space="preserve">
+    <value>Computed by the template's rules: role HP plus the linked attribute</value>
+  </data>
+  <data name="SheetV2.HpDetailFmt" xml:space="preserve">
+    <value>{0} from the role + {1}</value>
+  </data>
+  <data name="SheetV2.LegacyDone" xml:space="preserve">
+    <value>Values taken over. Check them, then save the sheet.</value>
+  </data>
+  <data name="SheetV2.LegacyFmt" xml:space="preserve">
+    <value>This sheet has values entered before the template's rules (attributes: {0}, skills: {1}). Skills there are totals, without the linked attribute.</value>
+  </data>
+  <data name="SheetV2.LegacyImport" xml:space="preserve">
+    <value>Use these values</value>
+  </data>
+  <data name="SheetV2.MainAttribute" xml:space="preserve">
+    <value>Class attack attribute</value>
+  </data>
+  <data name="SheetV2.MaxRank" xml:space="preserve">
+    <value>Highest rank</value>
+  </data>
+  <data name="SheetV2.NextRankFmt" xml:space="preserve">
+    <value>{0} at {1} XP</value>
+  </data>
+  <data name="SheetV2.NoAttributes" xml:space="preserve">
+    <value>The template defines no attribute.</value>
+  </data>
+  <data name="SheetV2.NoClass" xml:space="preserve">
+    <value>No class</value>
+  </data>
+  <data name="SheetV2.NoIdentity" xml:space="preserve">
+    <value>No class or origin yet</value>
+  </data>
+  <data name="SheetV2.NoRole" xml:space="preserve">
+    <value>No role</value>
+  </data>
+  <data name="SheetV2.NoXpCounter" xml:space="preserve">
+    <value>The template has no experience counter.</value>
+  </data>
+  <data name="SheetV2.Origin" xml:space="preserve">
+    <value>Origin</value>
+  </data>
+  <data name="SheetV2.OriginHint" xml:space="preserve">
+    <value>Race, people...</value>
+  </data>
+  <data name="SheetV2.OtherStats" xml:space="preserve">
+    <value>Other stats</value>
+  </data>
+  <data name="SheetV2.PickClass" xml:space="preserve">
+    <value>Pick a class</value>
+  </data>
+  <data name="SheetV2.PickRole" xml:space="preserve">
+    <value>Pick a role</value>
+  </data>
+  <data name="SheetV2.PointsFmt" xml:space="preserve">
+    <value>{0} / {1} points</value>
+  </data>
+  <data name="SheetV2.PointsLeftFmt" xml:space="preserve">
+    <value>{0} left to spend</value>
+  </data>
+  <data name="SheetV2.PointsOver" xml:space="preserve">
+    <value>overspent</value>
+  </data>
+  <data name="SheetV2.RemoveAbility" xml:space="preserve">
+    <value>Remove the ability</value>
+  </data>
+  <data name="SheetV2.RemovePointFmt" xml:space="preserve">
+    <value>Remove a point: {0}</value>
+  </data>
+  <data name="SheetV2.Role" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="SheetV2.RoleOfClassFmt" xml:space="preserve">
+    <value>The class's ({0})</value>
+  </data>
+  <data name="SheetV2.Skills" xml:space="preserve">
+    <value>General skills</value>
+  </data>
+  <data name="SheetV2.TemplateFmt" xml:space="preserve">
+    <value>v2 sheet · template "{0}"</value>
+  </data>
+  <data name="SheetV2.TemplateRevisionFmt" xml:space="preserve">
+    <value>v2 sheet · template "{0}", revision {1}</value>
+  </data>
+  <data name="SheetV2.UnnamedAttribute" xml:space="preserve">
+    <value>Unnamed attribute</value>
+  </data>
+  <data name="SheetV2.UnnamedClass" xml:space="preserve">
+    <value>Unnamed class</value>
+  </data>
+  <data name="SheetV2.UnnamedRank" xml:space="preserve">
+    <value>Unnamed rank</value>
+  </data>
+  <data name="SheetV2.UnnamedRole" xml:space="preserve">
+    <value>Unnamed role</value>
+  </data>
+  <data name="SheetV2.UnnamedSkill" xml:space="preserve">
+    <value>Unnamed skill</value>
+  </data>
+  <data name="SheetV2.UnnamedValue" xml:space="preserve">
+    <value>Unnamed value</value>
+  </data>
+  <data name="SheetV2.XpFmt" xml:space="preserve">
+    <value>{0} XP</value>
+  </data>
+  <data name="Sheets.RevisionFmt" xml:space="preserve">
+    <value>revision {0}</value>
+  </data>
+  <data name="Chat.SheetRecomputedLine" xml:space="preserve">
+    <value>[MasterEvent]   • {0}: {1} total(s) recalculated from the rules</value>
   </data>
 </root>

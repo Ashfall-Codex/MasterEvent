@@ -708,6 +708,14 @@ public sealed partial class GmWindow
             leftWidth += spacing + ImGui.CalcTextSize(label).X;
         }
 
+        if (ProgressionRules.IsOn(tpl))
+        {
+            ImGui.SameLine();
+            Pill.Item(Loc.Get("SheetV2.Badge"), MasterEventTheme.AccentText);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("SheetV2.BadgeTooltip"));
+            leftWidth += spacing + Pill.Width(Loc.Get("SheetV2.Badge")) + 2f * ImGuiHelpers.GlobalScale;
+        }
+
         if (!string.IsNullOrEmpty(tpl.SourceCode))
         {
             var label = string.Format(Loc.Get("Sheets.PublishedFmt"), tpl.SourceVersion);
@@ -805,7 +813,7 @@ public sealed partial class GmWindow
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var isActive = string.Equals(session.ActiveTemplate?.Name, tplName, StringComparison.Ordinal);
         var rowStartX = ImGui.GetCursorPosX();
-        var version = $"v{tpl.SourceVersion}";
+        var version = string.Format(Loc.Get("Sheets.RevisionFmt"), tpl.SourceVersion);
 
         ImGui.PushID("sub_" + tplName);
 
@@ -830,11 +838,18 @@ public sealed partial class GmWindow
         ImGui.SameLine();
 
         ImGui.TextUnformatted(tplName);
+        if (ProgressionRules.IsOn(tpl))
+        {
+            ImGui.SameLine();
+            Pill.Item(Loc.Get("SheetV2.Badge"), MasterEventTheme.AccentText);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("SheetV2.BadgeTooltip"));
+        }
         ImGui.SameLine();
         ImGui.TextColored(MasterEventTheme.MutedTextColor, version);
 
         var leftWidth = IconWidth(FontAwesomeIcon.Lock) + spacing + ImGui.CalcTextSize(tplName).X
-                        + spacing + ImGui.CalcTextSize(version).X;
+                        + spacing + ImGui.CalcTextSize(version).X
+                        + (ProgressionRules.IsOn(tpl) ? spacing + Pill.Width(Loc.Get("SheetV2.Badge")) + 2f * ImGuiHelpers.GlobalScale : 0f);
         if (isActive)
         {
             var label = Loc.Get("Sheets.RoomBadge");
@@ -1687,6 +1702,12 @@ public sealed partial class GmWindow
         var mpOff = template != null && !template.ShowMpBar;
         var targetMode = template is { StatResolution: StatResolution.Target };
 
+        if (EditingProgress(profile, template) is { } progression)
+        {
+            DrawProgressSheet(profile, progression, template!, mpOff, targetMode);
+            return;
+        }
+
         DrawSheetVitalsCard(profile, mpOff);
         if (profile.Stats is { Count: > 0 } stats)
             DrawSheetStatsCard(stats, targetMode);
@@ -1694,7 +1715,8 @@ public sealed partial class GmWindow
             DrawSheetCountersCard(counters);
     }
 
-    private void DrawSheetVitalsCard(PlayerSheet profile, bool mpOff)
+    // hpLocked : PV max calculé par les règles d'une fiche v2, affiché sans être saisi.
+    private void DrawSheetVitalsCard(PlayerSheet profile, bool mpOff, bool hpLocked = false)
     {
         LayoutControls.BeginCard(Loc.Get("Sheets.SectionVitals"), FontAwesomeIcon.Heart);
 
@@ -1719,12 +1741,15 @@ public sealed partial class GmWindow
 
         ImGui.SetNextItemWidth(vitalsColumn);
         var hpMax = profile.HpMax;
-        if (ImGui.InputInt("##prof_hpmax", ref hpMax))
+        if (hpLocked) ImGui.BeginDisabled();
+        if (ImGui.InputInt("##prof_hpmax", ref hpMax) && !hpLocked)
         {
             profile.HpMax = Math.Max(1, hpMax);
             if (profile.Hp > profile.HpMax) profile.Hp = profile.HpMax;
             editingDirty = true;
         }
+        if (hpLocked) ImGui.EndDisabled();
+        if (hpLocked && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(Loc.Get("SheetV2.HpComputed"));
 
         if (!mpOff)
         {
@@ -1742,9 +1767,9 @@ public sealed partial class GmWindow
         LayoutControls.EndCard();
     }
 
-    private void DrawSheetStatsCard(List<StatValue> stats, bool targetMode)
+    private void DrawSheetStatsCard(List<StatValue> stats, bool targetMode, string? title = null)
     {
-        LayoutControls.BeginCard($"{Loc.Get("Models.Stats")} ({stats.Count})", FontAwesomeIcon.ChartBar);
+        LayoutControls.BeginCard($"{title ?? Loc.Get("Models.Stats")} ({stats.Count})", FontAwesomeIcon.ChartBar);
 
         ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + LayoutControls.CardContentWidth);
@@ -1867,6 +1892,7 @@ public sealed partial class GmWindow
 
         if (TintedButton(applyLabel + "##apply_prof", applyWidth))
         {
+            WriteEditingProgress(profile);
             session.SavePlayerSheet(profile);
             session.ApplyPlayerSheet(profile);
             ShowTabNotice(Tab.Profiles, string.Format(Loc.Get("Player.ProfileLoaded"), profile.Name));
@@ -1876,6 +1902,7 @@ public sealed partial class GmWindow
 
         if (PrimaryButton(saveLabel + "##save_prof", saveWidth))
         {
+            WriteEditingProgress(profile);
             session.SavePlayerSheet(profile);
             ShowTabNotice(Tab.Profiles, string.Format(Loc.Get("Player.ProfileSaved"), profile.Name));
             editingProfile = null;
