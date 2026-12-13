@@ -22,6 +22,8 @@ public sealed partial class GmWindow
     private bool progressLegacyStale = true;
     private bool progressLegacyDone;
     private (Dictionary<string, int> Attributes, Dictionary<string, int> Skills)? progressLegacy;
+    private HashSet<string> progressLegacyIds = [];
+    private bool progressLegacyOpen;
 
     // Null pour une fiche v1. Relu à chaque fiche ouverte dans l'éditeur.
     private Progression? EditingProgress(PlayerSheet profile, EventTemplate? template)
@@ -32,8 +34,19 @@ public sealed partial class GmWindow
         progressHpFollow = profile.Hp >= profile.HpMax;
         progressLegacyStale = true;
         progressLegacyDone = false;
+        progressLegacyOpen = false;
+        progressLegacyIds = progress == null ? [] : LegacyDuplicateIds(progress.Rules, profile.Stats);
         progress?.ApplyTotals(profile, progressHpFollow);
         return progress;
+    }
+
+    // Anciennes stats qui doublent une stat calculée (« Force », « Acrobaties (Dex) »).
+    private static HashSet<string> LegacyDuplicateIds(ProgressionRules rules, IEnumerable<StatValue>? stats)
+    {
+        var generated = rules.GeneratedIds();
+        var keys = rules.Generated().Select(g => ProgressionRules.LegacyKey(g.Name)).Where(k => k.Length > 0).ToHashSet();
+        return (stats ?? []).Where(s => !generated.Contains(s.Id) && keys.Contains(ProgressionRules.LegacyKey(s.Name)))
+            .Select(s => s.Id).ToHashSet();
     }
 
     // Choix et totaux écrits sur la fiche avant son enregistrement.
@@ -61,7 +74,10 @@ public sealed partial class GmWindow
 
         var generated = p.Rules.GeneratedIds();
         var others = profile.Stats?.Where(s => !generated.Contains(s.Id)).ToList() ?? [];
-        if (others.Count > 0) DrawSheetStatsCard(others, targetMode, Loc.Get("SheetV2.OtherStats"));
+        var own = others.Where(s => !progressLegacyIds.Contains(s.Id)).ToList();
+        if (own.Count > 0) DrawSheetStatsCard(own, targetMode, Loc.Get("SheetV2.OtherStats"));
+        var legacy = others.Where(s => progressLegacyIds.Contains(s.Id)).ToList();
+        if (legacy.Count > 0) DrawProgressLegacyStatsCard(legacy);
         var counters = profile.Counters?.Where(c => c.Id != p.Rules.XpCounterId).ToList() ?? [];
         if (counters.Count > 0) DrawSheetCountersCard(counters);
     }
@@ -317,44 +333,75 @@ public sealed partial class GmWindow
         var scale = ImGuiHelpers.GlobalScale;
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var width = LayoutControls.CardContentWidth;
+        var pad = 8f * scale;
+        var line = ImGui.GetTextLineHeight();
+        var valueHeight = line * AttributeValueScale;
+        var height = pad * 2f + line * 2f + valueHeight + 4f * scale;
         // Colonnes équilibrées comme sur le portail : six attributs font une ligne de six ou deux de trois.
         var n = attributes.Count;
         var wide = n <= 6 ? n : (int)Math.Ceiling(n / Math.Ceiling(n / 6.0));
         var narrow = n <= 3 ? n : (int)Math.Ceiling(n / Math.Ceiling(n / 3.0));
-        var minCell = StepperWidth + ImGui.CalcTextSize("00").X + spacing * 2f + 8f * scale;
+        var minCell = pad * 2f + StepperWidth + ImGui.CalcTextSize("00").X * AttributeValueScale + spacing;
         var columns = (width - spacing * (wide - 1)) / wide >= minCell ? wide : narrow;
         var cellWidth = (width - spacing * (columns - 1)) / columns;
-        var gridX = ImGui.GetCursorPosX();
+        var rows = (n + columns - 1) / columns;
+        var origin = ImGui.GetCursorPos();
         var mainId = p.Class?.AttackAttributeId;
+        var dl = ImGui.GetWindowDrawList();
 
         for (var i = 0; i < n; i++)
         {
             var a = attributes[i];
-            var column = i % columns;
-            if (column > 0) ImGui.SameLine();
-            ImGui.SetCursorPosX(gridX + column * (cellWidth + spacing));
-
             var name = RowName(a.Name, "SheetV2.UnnamedAttribute");
+            var abbr = a.Abbr.Trim();
             var main = a.Id == mainId;
-            ImGui.BeginGroup();
-            var label = a.Abbr.Trim().Length > 0 ? a.Abbr.Trim() : name;
-            ImGui.TextColored(main ? MasterEventTheme.AccentText : MasterEventTheme.TextSecondary, TextFit.Fit(label, cellWidth));
-            if (ImGui.IsItemHovered())
+            var points = p.Attributes.GetValueOrDefault(a.Id);
+            var cell = origin + new Vector2(i % columns * (cellWidth + spacing), i / columns * (height + spacing));
+            ImGui.SetCursorPos(cell);
+            var min = ImGui.GetCursorScreenPos();
+            var max = min + new Vector2(cellWidth, height);
+            var rounding = 6f * scale;
+            dl.AddRectFilled(min, max, ImGui.GetColorU32(MasterEventTheme.ThemeFrameBg), rounding);
+            if (main) dl.AddRect(min, max, ImGui.GetColorU32(MasterEventTheme.AccentColor with { W = 0.7f }), rounding, ImDrawFlags.None, 1.5f * scale);
+
+            // Abréviation puis nom complet, l'infobulle rend ce que la case coupe.
+            var room = cellWidth - pad * 2f;
+            var head = abbr.Length > 0 ? abbr : name;
+            var headColor = main ? MasterEventTheme.AccentText : MasterEventTheme.TextStrong;
+            dl.AddText(min + new Vector2(pad, pad), ImGui.GetColorU32(headColor), TextFit.Fit(head, room));
+            var headWidth = ImGui.CalcTextSize(head).X;
+            if (abbr.Length > 0 && headWidth + spacing < room)
+                dl.AddText(min + new Vector2(pad + headWidth + spacing, pad), ImGui.GetColorU32(MasterEventTheme.TextDim),
+                    TextFit.Fit(name, room - headWidth - spacing));
+            if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(min, min + new Vector2(cellWidth, pad + line)))
                 ImGui.SetTooltip(main ? $"{name}\n{Loc.Get("SheetV2.MainAttribute")}" : name);
-            var x = ImGui.GetCursorPosX();
-            ImGui.AlignTextToFramePadding();
+
+            var valueY = cell.Y + pad + line + 2f * scale;
+            ImGui.SetCursorPos(new Vector2(cell.X + pad, valueY));
+            ImGui.SetWindowFontScale(AttributeValueScale);
             ImGui.TextColored(MasterEventTheme.TextStrong, p.Attribute(a.Id).ToString());
-            ImGui.SameLine();
-            ImGui.SetCursorPosX(x + cellWidth - StepperWidth);
-            var delta = DrawStepper("attr_" + a.Id, name, p.Attributes.GetValueOrDefault(a.Id), used < available);
-            ImGui.EndGroup();
+            ImGui.SetWindowFontScale(1f);
+
+            ImGui.SetCursorPos(new Vector2(cell.X + cellWidth - pad - StepperWidth, valueY + (valueHeight - ImGui.GetFrameHeight()) / 2f));
+            var delta = DrawStepper("attr_" + a.Id, name, points, used < available);
+
+            var detail = points > 0
+                ? string.Format(Loc.Get("SheetV2.AttributeDetailFmt"), a.Default, points)
+                : string.Format(Loc.Get("SheetV2.CombatBaseFmt"), a.Default);
+            dl.AddText(min + new Vector2(pad, height - pad - line), ImGui.GetColorU32(points > 0 ? MasterEventTheme.AccentText : MasterEventTheme.TextDim),
+                TextFit.Fit(detail, room));
+
             if (delta == 0) continue;
             Step(p.Attributes, a.Id, delta);
             ProgressChanged(profile, p);
         }
 
+        ImGui.SetCursorPos(origin + new Vector2(0f, rows * height + (rows - 1) * spacing));
+        ImGui.Dummy(new Vector2(width, 0f));
         LayoutControls.EndCard();
     }
+
+    private const float AttributeValueScale = 1.5f;
 
     // Fiche remplie avant les règles : ses anciennes stats proposent une répartition, à vérifier.
     private void DrawProgressLegacy(PlayerSheet profile, Progression p)
@@ -392,54 +439,117 @@ public sealed partial class GmWindow
         LayoutControls.BeginCard(Loc.Get("SheetV2.Skills"), FontAwesomeIcon.ListOl, null,
             () => DrawPointsCount(used, available), PointsCountWidth(used, available));
 
+        var scale = ImGuiHelpers.GlobalScale;
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var width = LayoutControls.CardContentWidth;
-        var rowX = ImGui.GetCursorPosX();
-        var totalWidth = ImGui.CalcTextSize("+00").X;
-        var pointsWidth = ImGui.CalcTextSize("00").X;
-        var attrWidth = ImGui.CalcTextSize("WWW 00").X;
-        var totalX = rowX + width - totalWidth;
-        var stepperX = totalX - spacing * 2f - StepperWidth;
-        var pointsX = stepperX - spacing - pointsWidth;
-        var attrX = pointsX - spacing * 2f - attrWidth;
-        var showAttr = attrX - rowX > 90f * ImGuiHelpers.GlobalScale;
-        var nameRoom = (showAttr ? attrX : pointsX) - rowX - spacing;
+        var skills = p.Rules.Skills;
+        // Deux colonnes dès que la place le permet : la liste se lit d'un coup d'œil, sans grand vide au milieu.
+        var columns = width >= 620f * scale && skills.Count > 4 ? 2 : 1;
+        var gutter = 18f * scale;
+        var columnWidth = (width - gutter * (columns - 1)) / columns;
+        var perColumn = (skills.Count + columns - 1) / columns;
+        var rowHeight = ImGui.GetFrameHeight() + 4f * scale;
+        var headerHeight = ImGui.GetTextLineHeight() + 4f * scale;
+        var origin = ImGui.GetCursorPos();
+        var canAdd = used < available;
 
-        foreach (var s in p.Rules.Skills)
+        for (var c = 0; c < columns; c++)
         {
-            var name = RowName(s.Name, "SheetV2.UnnamedSkill");
-            var linked = p.Rules.FindAttribute(s.AttributeId);
-            var attr = linked == null ? "-" : $"{linked.Abbr.Trim()} {p.Attribute(linked.Id)}";
-            var points = p.Skills.GetValueOrDefault(s.Id);
-
-            ImGui.SetCursorPosX(rowX);
-            ImGui.AlignTextToFramePadding();
-            var shown = TextFit.Fit(name, nameRoom);
-            ImGui.TextUnformatted(shown);
-            if (ImGui.IsItemHovered() && (shown != name || !showAttr)) ImGui.SetTooltip(showAttr ? name : $"{name} ({attr})");
-            if (showAttr)
+            var x = origin.X + c * (columnWidth + gutter);
+            var layout = SkillColumns(x, columnWidth);
+            DrawSkillHeader(layout, origin.Y);
+            for (var r = 0; r < perColumn; r++)
             {
-                ImGui.SameLine();
-                ImGui.SetCursorPosX(attrX);
-                ImGui.TextColored(MasterEventTheme.TextDim, attr);
+                var index = c * perColumn + r;
+                if (index >= skills.Count) break;
+                var delta = DrawSkillRow(p, skills[index], layout, origin.Y + headerHeight + r * rowHeight, rowHeight, r % 2 == 1, canAdd);
+                if (delta == 0) continue;
+                Step(p.Skills, skills[index].Id, delta);
+                ProgressChanged(profile, p);
             }
-            ImGui.SameLine();
-            var pointsText = points == 0 ? "-" : points.ToString();
-            ImGui.SetCursorPosX(pointsX + pointsWidth - ImGui.CalcTextSize(pointsText).X);
-            ImGui.TextColored(points == 0 ? MasterEventTheme.TextDim : MasterEventTheme.TextSecondary, pointsText);
-            ImGui.SameLine();
-            ImGui.SetCursorPosX(stepperX);
-            var delta = DrawStepper("skill_" + s.Id, name, points, used < available);
-            ImGui.SameLine();
-            var total = StatDisplay.Signed(p.Skill(s));
-            ImGui.SetCursorPosX(totalX + totalWidth - ImGui.CalcTextSize(total).X);
-            ImGui.TextColored(MasterEventTheme.TextStrong, total);
-            if (delta == 0) continue;
-            Step(p.Skills, s.Id, delta);
-            ProgressChanged(profile, p);
         }
 
+        ImGui.SetCursorPos(origin + new Vector2(0f, headerHeight + perColumn * rowHeight));
+        ImGui.Dummy(new Vector2(width, 0f));
         LayoutControls.EndCard();
+    }
+
+    private readonly record struct SkillLayout(float X, float Width, float NameRoom, float AttrX, bool ShowAttr,
+        float PointsX, float PointsWidth, float StepperX, float TotalX, float TotalWidth);
+
+    private static SkillLayout SkillColumns(float x, float width)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var pad = 6f * scale;
+        var totalWidth = Math.Max(ImGui.CalcTextSize("+00").X, ImGui.CalcTextSize(Loc.Get("SheetV2.ColTotal")).X);
+        var pointsWidth = ImGui.CalcTextSize("00").X;
+        var attrWidth = Math.Max(ImGui.CalcTextSize("WWW 00").X, ImGui.CalcTextSize(Loc.Get("SheetV2.ColAttribute")).X);
+        var totalX = x + width - pad - totalWidth;
+        var stepperX = totalX - spacing * 2f - StepperWidth;
+        var pointsX = stepperX - spacing - pointsWidth;
+        var attrX = pointsX - spacing * 3f - attrWidth;
+        var showAttr = attrX - x > 110f * scale;
+        var nameRoom = (showAttr ? attrX : pointsX) - x - pad - spacing;
+        return new SkillLayout(x, width, nameRoom, attrX, showAttr, pointsX, pointsWidth, stepperX, totalX, totalWidth);
+    }
+
+    private static void DrawSkillHeader(SkillLayout l, float y)
+    {
+        var pad = 6f * ImGuiHelpers.GlobalScale;
+        void At(float x, string text)
+        {
+            ImGui.SetCursorPos(new Vector2(x, y));
+            ImGui.TextColored(MasterEventTheme.TextDim, text);
+        }
+        At(l.X + pad, Loc.Get("SheetV2.ColSkill"));
+        if (l.ShowAttr) At(l.AttrX, Loc.Get("SheetV2.ColAttribute"));
+        var points = Loc.Get("SheetV2.ColPoints");
+        At(l.PointsX + (l.StepperX + StepperWidth - l.PointsX - ImGui.CalcTextSize(points).X) / 2f, points);
+        var total = Loc.Get("SheetV2.ColTotal");
+        At(l.TotalX + l.TotalWidth - ImGui.CalcTextSize(total).X, total);
+    }
+
+    // Une ligne sur deux teintée. Rend -1, +1 ou 0 selon le bouton pressé.
+    private static int DrawSkillRow(Progression p, ProgressionRules.Skill s, SkillLayout l, float y, float rowHeight, bool shaded, bool canAdd)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var pad = 6f * scale;
+        var name = RowName(s.Name, "SheetV2.UnnamedSkill");
+        var linked = p.Rules.FindAttribute(s.AttributeId);
+        var attr = linked == null ? "-" : $"{linked.Abbr.Trim()} {p.Attribute(linked.Id)}";
+        var points = p.Skills.GetValueOrDefault(s.Id);
+        var total = p.Skill(s);
+        var textY = y + (rowHeight - ImGui.GetTextLineHeight()) / 2f;
+
+        ImGui.SetCursorPos(new Vector2(l.X, y));
+        var min = ImGui.GetCursorScreenPos();
+        if (shaded)
+            ImGui.GetWindowDrawList().AddRectFilled(min, min + new Vector2(l.Width, rowHeight),
+                ImGui.GetColorU32(MasterEventTheme.ThemeFrameBg with { W = MasterEventTheme.ThemeFrameBg.W * 0.6f }), 4f * scale);
+
+        ImGui.SetCursorPos(new Vector2(l.X + pad, textY));
+        var shown = TextFit.Fit(name, l.NameRoom);
+        ImGui.TextColored(points > 0 ? MasterEventTheme.TextStrong : MasterEventTheme.TextSecondary, shown);
+        if (ImGui.IsItemHovered() && (shown != name || !l.ShowAttr)) ImGui.SetTooltip(l.ShowAttr ? name : $"{name} ({attr})");
+
+        if (l.ShowAttr)
+        {
+            ImGui.SetCursorPos(new Vector2(l.AttrX, textY));
+            ImGui.TextColored(MasterEventTheme.TextDim, attr);
+        }
+
+        var pointsText = points == 0 ? "-" : points.ToString();
+        ImGui.SetCursorPos(new Vector2(l.PointsX + l.PointsWidth - ImGui.CalcTextSize(pointsText).X, textY));
+        ImGui.TextColored(points > 0 ? MasterEventTheme.AccentText : MasterEventTheme.TextDim, pointsText);
+
+        ImGui.SetCursorPos(new Vector2(l.StepperX, y + (rowHeight - ImGui.GetFrameHeight()) / 2f));
+        var delta = DrawStepper("skill_" + s.Id, name, points, canAdd);
+
+        var totalText = StatDisplay.Signed(total);
+        ImGui.SetCursorPos(new Vector2(l.TotalX + l.TotalWidth - ImGui.CalcTextSize(totalText).X, textY));
+        ImGui.TextColored(total > 0 ? MasterEventTheme.TextStrong : total < 0 ? MasterEventTheme.DangerColor : MasterEventTheme.TextDim, totalText);
+        return delta;
     }
 
     // ─── Capacités personnelles ──────────────────────────────────────────────────────────
@@ -455,30 +565,30 @@ public sealed partial class GmWindow
             ImGui.TextColored(count > allowed ? MasterEventTheme.DangerColor : MasterEventTheme.TextSecondary, countText);
         }, ImGui.CalcTextSize(countText).X);
 
-        var scale = ImGuiHelpers.GlobalScale;
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var width = LayoutControls.CardContentWidth;
         var removeWidth = Buttons.IconWidth(FontAwesomeIcon.Times);
-        var usesWidth = Math.Max(90f * scale, width * 0.22f);
-        var nameWidth = Math.Max(100f * scale, width * 0.3f);
-        var effectWidth = Math.Max(60f * scale, width - nameWidth - usesWidth - removeWidth - spacing * 3f);
+        var usesWidth = Math.Min(160f * ImGuiHelpers.GlobalScale, width * 0.35f);
+        var nameWidth = width - usesWidth - removeWidth - spacing * 2f;
         var remove = -1;
 
+        // Nom, utilisation et retrait sur une ligne, l'effet en pleine largeur dessous : il fait souvent une phrase.
         for (var i = 0; i < p.Abilities.Count; i++)
         {
             var a = p.Abilities[i];
             ImGui.PushID("ability_" + i);
+            if (i > 0) ImGuiHelpers.ScaledDummy(4f);
             ImGui.SetNextItemWidth(nameWidth);
             if (ImGui.InputTextWithHint("##name", Loc.Get("SheetV2.AbilityName"), ref a.Name, Progression.NameMax)) editingDirty = true;
-            ImGui.SameLine();
-            ImGui.SetNextItemWidth(effectWidth);
-            if (ImGui.InputTextWithHint("##effect", Loc.Get("SheetV2.AbilityEffect"), ref a.Effect, Progression.EffectMax)) editingDirty = true;
-            if (a.Effect.Length > 0 && ImGui.IsItemHovered() && !ImGui.IsItemActive()) ImGui.SetTooltip(a.Effect);
             ImGui.SameLine();
             ImGui.SetNextItemWidth(usesWidth);
             if (ImGui.InputTextWithHint("##uses", Loc.Get("SheetV2.AbilityUses"), ref a.Uses, Progression.UsesMax)) editingDirty = true;
             ImGui.SameLine();
             if (QuietIconButton(FontAwesomeIcon.Times, "remove", Loc.Get("SheetV2.RemoveAbility"))) remove = i;
+            ImGui.SetNextItemWidth(width);
+            if (ImGui.InputTextWithHint("##effect", Loc.Get("SheetV2.AbilityEffect"), ref a.Effect, Progression.EffectMax)) editingDirty = true;
+            if (a.Effect.Length > 0 && ImGui.IsItemHovered() && !ImGui.IsItemActive() && ImGui.CalcTextSize(a.Effect).X > width)
+                ImGui.SetTooltip(a.Effect);
             ImGui.PopID();
         }
         if (remove >= 0)
@@ -499,6 +609,27 @@ public sealed partial class GmWindow
         ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
         ImGui.TextUnformatted(Loc.Get("SheetV2.AbilitiesHint"));
         ImGui.PopStyleColor();
+
+        LayoutControls.EndCard();
+    }
+
+    // Repliées par défaut : elles ne servent plus qu'à la reprise, le modèle doit les retirer.
+    private void DrawProgressLegacyStatsCard(List<StatValue> legacy)
+    {
+        var toggle = Loc.Get(progressLegacyOpen ? "SheetV2.Hide" : "SheetV2.Show");
+        LayoutControls.BeginCard($"{Loc.Get("SheetV2.LegacyStats")} ({legacy.Count})", FontAwesomeIcon.History, null, () =>
+        {
+            if (QuietButton(toggle + "##ash_legacy_toggle")) progressLegacyOpen = !progressLegacyOpen;
+        }, Buttons.TextWidth(toggle));
+
+        ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
+        ImGui.TextUnformatted(Loc.Get("SheetV2.LegacyStatsHint"));
+        ImGui.PopStyleColor();
+        if (progressLegacyOpen)
+        {
+            ImGuiHelpers.ScaledDummy(4f);
+            DrawSheetStatGrid(legacy);
+        }
 
         LayoutControls.EndCard();
     }

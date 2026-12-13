@@ -4012,4 +4012,31 @@ Disable to stay connected in instances.</value>
   <data name="Chat.SheetRecomputedLine" xml:space="preserve">
     <value>[MasterEvent]   • {0}: {1} total(s) recalculated from the rules</value>
   </data>
+  <data name="SheetV2.AttributeDetailFmt" xml:space="preserve">
+    <value>{0} base + {1}</value>
+  </data>
+  <data name="SheetV2.ColSkill" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="SheetV2.ColAttribute" xml:space="preserve">
+    <value>Attribute</value>
+  </data>
+  <data name="SheetV2.ColPoints" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="SheetV2.ColTotal" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="SheetV2.LegacyStats" xml:space="preserve">
+    <value>Old stats</value>
+  </data>
+  <data name="SheetV2.LegacyStatsHint" xml:space="preserve">
+    <value>These stats duplicate values the rules now compute, and show twice in session. The GM removes them from the template on Ashfall Connect ("Retirer les anciennes stats"), then publishes it: they then leave the sheet on their own.</value>
+  </data>
+  <data name="SheetV2.Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="SheetV2.Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
 </root>

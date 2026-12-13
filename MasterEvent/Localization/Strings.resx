@@ -4011,4 +4011,31 @@ Désactivez pour rester connecté en instance.</value>
   <data name="Chat.SheetRecomputedLine" xml:space="preserve">
     <value>[MasterEvent]   • {0} : {1} total(aux) recalculé(s) d'après les règles</value>
   </data>
+  <data name="SheetV2.AttributeDetailFmt" xml:space="preserve">
+    <value>{0} de base + {1}</value>
+  </data>
+  <data name="SheetV2.ColSkill" xml:space="preserve">
+    <value>Compétence</value>
+  </data>
+  <data name="SheetV2.ColAttribute" xml:space="preserve">
+    <value>Attribut</value>
+  </data>
+  <data name="SheetV2.ColPoints" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="SheetV2.ColTotal" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="SheetV2.LegacyStats" xml:space="preserve">
+    <value>Anciennes stats</value>
+  </data>
+  <data name="SheetV2.LegacyStatsHint" xml:space="preserve">
+    <value>Ces stats doublent des valeurs que les règles calculent désormais, et apparaissent en double en séance. Le MJ les retire du modèle sur Ashfall Connect (« Retirer les anciennes stats »), puis le publie : elles quittent alors la fiche d'elles-mêmes.</value>
+  </data>
+  <data name="SheetV2.Show" xml:space="preserve">
+    <value>Afficher</value>
+  </data>
+  <data name="SheetV2.Hide" xml:space="preserve">
+    <value>Masquer</value>
+  </data>
 </root>
