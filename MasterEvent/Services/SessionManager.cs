@@ -1527,7 +1527,7 @@ public class SessionManager(string pluginConfigDir)
     // Sérialise un EventTemplate vers le payload JSON attendu par le serveur.
     private static Dictionary<string, object?> BuildTemplatePayload(EventTemplate template)
     {
-        return new Dictionary<string, object?>
+        var payload = new Dictionary<string, object?>
         {
             ["Name"] = template.Name,
             ["ShowHpBar"] = template.ShowHpBar,
@@ -1554,6 +1554,12 @@ public class SessionManager(string pluginConfigDir)
             ["CounterDefinitions"] = template.CounterDefinitions,
             ["StatDefinitions"] = template.StatDefinitions,
         };
+        // Champs d'autres outils (règles de progression d'Ashfall Connect) : sans eux, les abonnés
+        // recevraient les stats calculées sans les règles qui les calculent.
+        if (template.ExtensionData != null)
+            foreach (var (key, value) in template.ExtensionData)
+                payload.TryAdd(key, value);
+        return payload;
     }
 
     public record ExportResult(string Code, int Version);
