@@ -161,7 +161,7 @@ public sealed class ProgressionAbility
 public sealed class Progression
 {
     public const int MaxAbilities = 50;
-    public const int NameMax = 64, EffectMax = 200, UsesMax = 40, OriginMax = 64;
+    public const int NameMax = 64, EffectMax = 2000, UsesMax = 40, OriginMax = 64;
 
     public ProgressionRules Rules { get; }
     public string ClassId = string.Empty;

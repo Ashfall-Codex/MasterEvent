@@ -588,7 +588,7 @@ public sealed partial class GmWindow
         var nameWidth = width - usesWidth - removeWidth - spacing * 2f;
         var remove = -1;
 
-        // Nom, utilisation et retrait sur une ligne, l'effet en pleine largeur dessous : il fait souvent une phrase.
+        // Nom, utilisation et retrait sur une ligne, l'effet en pleine largeur dessous : il fait souvent plusieurs paragraphes.
         for (var i = 0; i < p.Abilities.Count; i++)
         {
             var a = p.Abilities[i];
@@ -601,10 +601,7 @@ public sealed partial class GmWindow
             if (ImGui.InputTextWithHint("##uses", Loc.Get("SheetV2.AbilityUses"), ref a.Uses, Progression.UsesMax)) editingDirty = true;
             ImGui.SameLine();
             if (QuietIconButton(FontAwesomeIcon.Times, "remove", Loc.Get("SheetV2.RemoveAbility"))) remove = i;
-            ImGui.SetNextItemWidth(width);
-            if (ImGui.InputTextWithHint("##effect", Loc.Get("SheetV2.AbilityEffect"), ref a.Effect, Progression.EffectMax)) editingDirty = true;
-            if (a.Effect.Length > 0 && ImGui.IsItemHovered() && !ImGui.IsItemActive() && ImGui.CalcTextSize(a.Effect).X > width)
-                ImGui.SetTooltip(a.Effect);
+            if (LongTextField.Draw("##effect", ref a.Effect, Progression.EffectMax, width, Loc.Get("SheetV2.AbilityEffect"))) editingDirty = true;
             ImGui.PopID();
         }
         if (remove >= 0)
