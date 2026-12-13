@@ -4047,4 +4047,24 @@ Désactivez pour rester connecté en instance.</value>
   <data name="Models.RuledStat" xml:space="preserve">
     <value>Calculée par les règles de progression. Son nom et sa valeur se règlent sur Ashfall Connect.</value>
   </data>
+  <data name="CounterBar.XpNextFmt" xml:space="preserve">
+    <value>{0} XP · {1} à {2}</value>
+  </data>
+  <data name="CounterBar.XpOfFmt" xml:space="preserve">
+    <value>{0} / {1} XP</value>
+  </data>
+  <data name="CounterBar.XpMaxRankFmt" xml:space="preserve">
+    <value>{0} XP · rang maximal</value>
+  </data>
+  <data name="CounterBar.XpTooltipFmt" xml:space="preserve">
+    <value>{0} · {1} XP
+Encore {2} XP pour {3}</value>
+  </data>
+  <data name="CounterBar.XpTooltipMaxFmt" xml:space="preserve">
+    <value>{0} · {1} XP
+Rang maximal atteint</value>
+  </data>
+  <data name="Counter.EditXp" xml:space="preserve">
+    <value>Expérience totale</value>
+  </data>
 </root>

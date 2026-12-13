@@ -4048,4 +4048,24 @@ Disable to stay connected in instances.</value>
   <data name="Models.RuledStat" xml:space="preserve">
     <value>Computed by the progression rules. Its name and value are set on Ashfall Connect.</value>
   </data>
+  <data name="CounterBar.XpNextFmt" xml:space="preserve">
+    <value>{0} XP · {1} at {2}</value>
+  </data>
+  <data name="CounterBar.XpOfFmt" xml:space="preserve">
+    <value>{0} / {1} XP</value>
+  </data>
+  <data name="CounterBar.XpMaxRankFmt" xml:space="preserve">
+    <value>{0} XP · top rank</value>
+  </data>
+  <data name="CounterBar.XpTooltipFmt" xml:space="preserve">
+    <value>{0} · {1} XP
+{2} more XP for {3}</value>
+  </data>
+  <data name="CounterBar.XpTooltipMaxFmt" xml:space="preserve">
+    <value>{0} · {1} XP
+Top rank reached</value>
+  </data>
+  <data name="Counter.EditXp" xml:space="preserve">
+    <value>Total experience</value>
+  </data>
 </root>

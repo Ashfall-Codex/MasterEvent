@@ -100,6 +100,7 @@ public class SessionManager(string pluginConfigDir)
         {
             activeTemplate = value;
             VitalLabels.ActiveTemplate = value;
+            ProgressionRules.Active = ProgressionRules.Of(value);
         }
     }
     public TurnState? CurrentTurnState { get; set; }

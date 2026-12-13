@@ -85,6 +85,14 @@ public sealed class ProgressionRules
 
     public HashSet<string> GeneratedIds() => Generated().Select(g => g.Id).ToHashSet();
 
+    // Règles du modèle actif de la séance, relues à chaque changement de modèle.
+    public static ProgressionRules? Active { get; set; }
+
+    public Rank? RankAt(int xp) => Ranks.LastOrDefault(r => r.Xp <= xp);
+    public Rank? NextRankAt(int xp) => Ranks.FirstOrDefault(r => r.Xp > xp);
+    // Maximum du compteur d'expérience : le seuil du rang suivant, l'expérience elle-même au rang maximal.
+    public int XpMaxAt(int xp) => Math.Max(Math.Max(xp, NextRankAt(xp)?.Xp ?? xp), 1);
+
     // Comme l'enregistrement du portail : les stats calculées ouvrent la liste du modèle, au nom et à la valeur
     // des règles, et n'en disparaissent pas. Vrai si la liste a changé.
     public bool EnsureDefinitions(EventTemplate template)
@@ -211,10 +219,10 @@ public sealed class Progression
     private ProgressionRules.Role? FindRole(string? id) =>
         string.IsNullOrEmpty(id) ? null : Rules.Roles.FirstOrDefault(r => r.Id == id);
 
-    public ProgressionRules.Rank? Rank => Rules.Ranks.LastOrDefault(r => r.Xp <= Xp);
-    public ProgressionRules.Rank? NextRank => Rules.Ranks.FirstOrDefault(r => r.Xp > Xp);
+    public ProgressionRules.Rank? Rank => Rules.RankAt(Xp);
+    public ProgressionRules.Rank? NextRank => Rules.NextRankAt(Xp);
     public int AllowedAbilities => Rank?.Abilities ?? 0;
-    public int XpMax => Math.Max(Math.Max(Xp, NextRank?.Xp ?? Xp), 1);
+    public int XpMax => Rules.XpMaxAt(Xp);
 
     public int AttributePointsAvailable => Rules.AttributePoints + Rules.Milestones.Where(m => m.Xp <= Xp).Sum(m => m.AttributePoints);
     public int SkillPointsAvailable => Rules.SkillPoints + Rules.Milestones.Where(m => m.Xp <= Xp).Sum(m => m.SkillPoints);
