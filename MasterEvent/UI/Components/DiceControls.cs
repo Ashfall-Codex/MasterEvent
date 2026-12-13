@@ -198,16 +198,6 @@ public static partial class DiceControls
             session.ClearRollHistory();
     }
 
-    public static void DrawLastRoll(SessionManager session)
-    {
-        if (session.RollHistory.Count == 0) return;
-
-        ImGuiHelpers.ScaledDummy(4f);
-        ImGui.Separator();
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawRollRow(session.RollHistory[0], latest: true);
-    }
-
     private static void DrawRollRow(DiceResult roll, bool latest)
     {
         var spacing = ImGui.GetStyle().ItemSpacing;

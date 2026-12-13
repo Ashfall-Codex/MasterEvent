@@ -1150,12 +1150,6 @@ Disable to stay connected in instances.</value>
   </data>
 
   <!-- Weather -->
-  <data name="Sidebar.Weather" xml:space="preserve">
-    <value>Weather</value>
-  </data>
-  <data name="Weather.Title" xml:space="preserve">
-    <value>Weather</value>
-  </data>
   <data name="Weather.None" xml:space="preserve">
     <value>Zone weather</value>
   </data>

@@ -47,7 +47,8 @@
             "Les cases à cocher ont un contour et se remplissent une fois cochées : leur état se lit mieux.",
             "Un marqueur posé en plein combat entre dans l'ordre du tour sous son nom complet, et non plus sous sa première lettre. Renommé pendant le combat, il l'est aussi dans l'ordre du tour.",
             "Un marqueur retiré du terrain en plein combat quitte aussi l'ordre du tour.",
-            "L'historique des jets a son propre onglet dans la fenêtre des dés, et ses lignes ne sont plus coupées. Le dernier jet reste affiché sous les dés."
+            "L'historique des jets a son propre onglet dans la fenêtre des dés, et ses lignes ne sont plus coupées.",
+            "Le bouton Météo de la barre latérale est retiré : la météo et l'heure se règlent dans une fenêtre ouverte depuis l'onglet Scène, par le bouton d'ambiance."
           ]
         }
       ]

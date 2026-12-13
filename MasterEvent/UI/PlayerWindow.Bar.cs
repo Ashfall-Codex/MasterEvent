@@ -394,7 +394,7 @@ public sealed partial class PlayerWindow
             DiceControls.DrawDiceTile(Loc.Get("Dice.Other"), null, "player_roll_other", tileWidth, tileHeight,
                 () => FreeRollPopup.Open(FreeRollId));
         }
-        // La fenêtre Dés reste ouverte derrière : son dernier jet s'y affiche.
+        // La fenêtre Dés reste ouverte derrière : son onglet Historique montre le jet.
         FreeRollPopup.Draw(FreeRollId, configuration, roll => RollOnce(() => session.RollFree(roll, asGm: false)));
 
         if (local?.Stats is { Count: > 0 } stats)
@@ -403,8 +403,6 @@ public sealed partial class PlayerWindow
             DiceControls.DrawRollStatMenu(stats, "player_dice",
                 statId => RollOnce(() => session.RollDiceForPlayer(session.LocalPlayerHash, statId)), withNoStat: false);
         }
-
-        DiceControls.DrawLastRoll(session);
     }
 
     private void DrawMoreMenu()

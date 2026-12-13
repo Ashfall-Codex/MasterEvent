@@ -1188,12 +1188,6 @@ Désactivez pour rester connecté en instance.</value>
   </data>
 
   <!-- Météo -->
-  <data name="Sidebar.Weather" xml:space="preserve">
-    <value>M&#233;t&#233;o</value>
-  </data>
-  <data name="Weather.Title" xml:space="preserve">
-    <value>M&#233;t&#233;o</value>
-  </data>
   <data name="Weather.None" xml:space="preserve">
     <value>Météo de la zone</value>
   </data>

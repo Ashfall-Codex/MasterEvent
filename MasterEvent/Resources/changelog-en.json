@@ -47,7 +47,8 @@
             "Checkboxes have an outline and fill in once ticked: their state is easier to read.",
             "A marker placed in the middle of a fight joins the turn order under its full name instead of its first letter. Renamed during the fight, it is renamed in the turn order too.",
             "A marker removed from the field in the middle of a fight leaves the turn order too.",
-            "The roll history has its own tab in the dice window, and its lines are no longer cut off. The latest roll stays visible under the dice."
+            "The roll history has its own tab in the dice window, and its lines are no longer cut off.",
+            "The Weather button of the sidebar is removed: weather and time are set in a window opened from the Scene tab, with the ambiance button."
           ]
         }
       ]

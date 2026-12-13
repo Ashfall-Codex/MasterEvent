@@ -33,16 +33,14 @@ public sealed partial class GmWindow
         ("Weather.Night", 0),
     ];
 
-    private void DrawWeatherContent()
+    private void DrawAmbiancePopup()
     {
-        PageHeader.Draw(FontAwesomeIcon.CloudSunRain, Loc.Get("Weather.Title"), WeatherStatusText());
+        ImGui.TextColored(MasterEventTheme.MutedTextColor, WeatherStatusText());
+        ImGuiHelpers.ScaledDummy(2f);
 
         DrawWeatherConflictWarning();
-        DrawTabNotice(Tab.Weather);
-
-        if (ImGui.BeginChild("##weather_scroll", Vector2.Zero))
-            DrawAmbianceCard();
-        ImGui.EndChild();
+        DrawAmbianceCard();
+        DrawTabNotice(Tab.Scene);
     }
 
     // « Appliqué : Pluie, 14:00 », d'après ce qui a réellement été appliqué, pas d'après la carte.
@@ -215,7 +213,7 @@ public sealed partial class GmWindow
         if (selectedWeatherId != 0 || time != null)
             Plugin.PluginConflicts.NotifyWeatherConflict();
 
-        ShowTabNotice(Tab.Weather, Loc.Get("Weather.AppliedNotice"));
+        ShowTabNotice(Tab.Scene, Loc.Get("Weather.AppliedNotice"));
     }
 
     private void ResetAmbiance()
@@ -232,7 +230,7 @@ public sealed partial class GmWindow
             session.BroadcastTime(null);
         }
 
-        ShowTabNotice(Tab.Weather, Loc.Get("Weather.ResetNotice"));
+        ShowTabNotice(Tab.Scene, Loc.Get("Weather.ResetNotice"));
     }
 
     // Un avertissement seulement quand un plugin concurrent est réellement chargé.

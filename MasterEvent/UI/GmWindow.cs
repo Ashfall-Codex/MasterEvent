@@ -57,7 +57,7 @@ public sealed partial class GmWindow : MasterEventWindowBase, IDisposable
     private bool healthCheckInProgress;
     private const double HealthCheckIntervalSeconds = 30;
 
-    private enum Tab { Scene, Profiles, Weather, Settings }
+    private enum Tab { Scene, Profiles, Settings }
     private Tab activeTab = Tab.Scene;
 
     private const float SidebarWidth = 48f;
@@ -182,9 +182,6 @@ public sealed partial class GmWindow : MasterEventWindowBase, IDisposable
                 case Tab.Profiles:
                     DrawSheetsContent();
                     break;
-                case Tab.Weather:
-                    DrawWeatherContent();
-                    break;
                 case Tab.Settings:
                     DrawSettingsContent();
                     break;
@@ -268,8 +265,6 @@ public sealed partial class GmWindow : MasterEventWindowBase, IDisposable
     private void DrawSidebar()
     {
         var gmAccess = HasGmAccess();
-        if (!gmAccess && activeTab is Tab.Weather)
-            activeTab = Tab.Scene;
 
         ImGuiHelpers.ScaledDummy(6f);
 
@@ -277,7 +272,6 @@ public sealed partial class GmWindow : MasterEventWindowBase, IDisposable
         DrawTabButton(FontAwesomeIcon.Map, Tab.Scene, Loc.Get("Sidebar.Scene"),
             gmAccess && (session.IsGm || session.IsPromoted) ? session.PendingGroupCount : 0);
         DrawTabButton(FontAwesomeIcon.Scroll, Tab.Profiles, Loc.Get("Sheets.Title"));
-        DrawTabButton(FontAwesomeIcon.CloudSunRain, Tab.Weather, Loc.Get("Sidebar.Weather"), enabled: gmAccess);
 
         SidebarControls.DrawSeparator(SidebarButtonSize);
 
@@ -307,10 +301,10 @@ public sealed partial class GmWindow : MasterEventWindowBase, IDisposable
         DrawTabButton(FontAwesomeIcon.Cog, Tab.Settings, Loc.Get("Sidebar.Settings"));
     }
 
-    private void DrawTabButton(FontAwesomeIcon icon, Tab tab, string tooltip, int badge = 0, bool enabled = true)
+    private void DrawTabButton(FontAwesomeIcon icon, Tab tab, string tooltip, int badge = 0)
     {
         if (SidebarControls.DrawButton(icon, "##tab_" + (int)tab, activeTab == tab, tooltip,
-                SidebarButtonSize, badge, enabled))
+                SidebarButtonSize, badge))
         {
             activeTab = tab;
         }
