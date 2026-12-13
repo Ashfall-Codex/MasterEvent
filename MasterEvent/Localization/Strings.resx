@@ -4041,4 +4041,10 @@ Désactivez pour rester connecté en instance.</value>
   <data name="Chat.TemplateFromVault" xml:space="preserve">
     <value>[MasterEvent] Modèle « {0} » mis à jour depuis le coffre Ashfall Connect.</value>
   </data>
+  <data name="Models.RuledStatsHint" xml:space="preserve">
+    <value>Les stats en gris sont calculées par les règles de progression : elles se règlent sur Ashfall Connect, pas ici.</value>
+  </data>
+  <data name="Models.RuledStat" xml:space="preserve">
+    <value>Calculée par les règles de progression. Son nom et sa valeur se règlent sur Ashfall Connect.</value>
+  </data>
 </root>

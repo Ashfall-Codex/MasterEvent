@@ -763,6 +763,7 @@ public sealed partial class GmWindow
             editingTemplate = tpl.DeepCopy();
             editingTemplateName = tpl.Name;
             editingTemplateSheetCount = CountSheetsUsing(tpl.Name);
+            ProgressionRules.Of(editingTemplate)?.EnsureDefinitions(editingTemplate);
         }
         ImGui.SameLine();
 
@@ -1365,10 +1366,28 @@ public sealed partial class GmWindow
         LayoutControls.EndCard();
     }
 
+    private (EventTemplate? Template, HashSet<string> Ids) templateRuledStats = (null, []);
+
+    // Stats calculées du modèle en cours d'édition, lues une fois par modèle ouvert.
+    private HashSet<string> TemplateRuledStats(EventTemplate tpl)
+    {
+        if (!ReferenceEquals(templateRuledStats.Template, tpl))
+            templateRuledStats = (tpl, ProgressionRules.Of(tpl)?.GeneratedIds() ?? []);
+        return templateRuledStats.Ids;
+    }
+
     private void DrawTemplateStatsCard(EventTemplate tpl)
     {
         var count = tpl.StatDefinitions?.Count ?? 0;
         LayoutControls.BeginCard($"{Loc.Get("Models.Stats")} ({count})", FontAwesomeIcon.ChartBar);
+        var ruled = TemplateRuledStats(tpl);
+        if (ruled.Count > 0)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, MasterEventTheme.MutedTextColor);
+            ImGui.TextUnformatted(Loc.Get("Models.RuledStatsHint"));
+            ImGui.PopStyleColor();
+            ImGuiHelpers.ScaledDummy(2f);
+        }
 
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var valueWidth = 90f * ImGuiHelpers.GlobalScale;
@@ -1386,6 +1405,20 @@ public sealed partial class GmWindow
             {
                 var sd = defs[i];
                 ImGui.PushID(1000 + i);
+
+                // Calculée par les règles : ni renommée, ni retirée ici, elle se règle sur Ashfall Connect.
+                if (ruled.Contains(sd.Id))
+                {
+                    var rowX = ImGui.GetCursorPosX();
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextColored(MasterEventTheme.TextSecondary, TextFit.Fit(sd.Name, nameWidth));
+                    if (ImGui.IsItemHovered()) ImGui.SetTooltip(Loc.Get("Models.RuledStat"));
+                    ImGui.SameLine();
+                    ImGui.SetCursorPosX(rowX + nameWidth + spacing);
+                    ImGui.TextColored(MasterEventTheme.TextDim, sd.DefaultValue.ToString());
+                    ImGui.PopID();
+                    continue;
+                }
 
                 ImGui.SetNextItemWidth(nameWidth);
                 var name = sd.Name;

@@ -4042,4 +4042,10 @@ Disable to stay connected in instances.</value>
   <data name="Chat.TemplateFromVault" xml:space="preserve">
     <value>[MasterEvent] Template "{0}" updated from the Ashfall Connect vault.</value>
   </data>
+  <data name="Models.RuledStatsHint" xml:space="preserve">
+    <value>Greyed stats are computed by the progression rules: they are set on Ashfall Connect, not here.</value>
+  </data>
+  <data name="Models.RuledStat" xml:space="preserve">
+    <value>Computed by the progression rules. Its name and value are set on Ashfall Connect.</value>
+  </data>
 </root>

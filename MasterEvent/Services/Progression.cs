@@ -85,6 +85,30 @@ public sealed class ProgressionRules
 
     public HashSet<string> GeneratedIds() => Generated().Select(g => g.Id).ToHashSet();
 
+    // Comme l'enregistrement du portail : les stats calculées ouvrent la liste du modèle, au nom et à la valeur
+    // des règles, et n'en disparaissent pas. Vrai si la liste a changé.
+    public bool EnsureDefinitions(EventTemplate template)
+    {
+        var defs = template.StatDefinitions ?? [];
+        static string Shape(IEnumerable<StatDefinition> list) => string.Join("|", list.Select(d => $"{d.Id}:{d.Name}:{d.DefaultValue}"));
+        var before = Shape(defs);
+        var defaults = Attributes.ToDictionary(a => a.Id, a => a.Default);
+        var ids = new HashSet<string>();
+        var result = new List<StatDefinition>();
+        foreach (var (id, name) in Generated())
+        {
+            if (!ids.Add(id)) continue;
+            var def = defs.FirstOrDefault(d => d.Id == id) ?? new StatDefinition { Id = id };
+            def.Name = name;
+            def.DefaultValue = defaults.GetValueOrDefault(id);
+            result.Add(def);
+        }
+        result.AddRange(defs.Where(d => !ids.Contains(d.Id)));
+        if (Shape(result) == before) return false;
+        template.StatDefinitions = result;
+        return true;
+    }
+
     public Attribute? FindAttribute(string id) => Attributes.FirstOrDefault(a => a.Id == id);
 
     // « Acrobaties (Dex) » et « acrobaties » désignent la même stat : clé des anciennes stats d'une fiche.
