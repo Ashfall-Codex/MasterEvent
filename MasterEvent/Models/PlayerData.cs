@@ -27,6 +27,11 @@ public class PlayerData
     [JsonPropertyName("moveBonus")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public float MoveBonus { get; set; }
 
+    // Reçues du joueur et gardées par le MJ : seule leur empreinte est rediffusée à la table.
+    [JsonIgnore] public List<SharedAbility>? Abilities { get; set; }
+    [JsonPropertyName("abilitiesKey")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AbilitiesKey { get; set; }
+
     [JsonPropertyName("isGm")] public bool IsGm { get; set; }
     [JsonPropertyName("canEdit")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool CanEdit { get; set; }

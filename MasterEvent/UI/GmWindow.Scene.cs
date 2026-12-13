@@ -595,6 +595,7 @@ public sealed partial class GmWindow
 
             VitalsEditor.DrawCounters(vitals, vitalsId);
             VitalsEditor.DrawTempModifierRow(vitals, vitalsId);
+            if (player.Abilities is { Count: > 0 } abilities) DrawInspectorAbilities(abilities, player.Hash);
         }
 
         if (session.IsAwaitingRoll(player.Hash))
@@ -627,6 +628,35 @@ public sealed partial class GmWindow
             session.KickLobbyPlayer(player.Hash);
 
         LayoutControls.EndCard();
+    }
+
+    // Repliées par défaut : un effet peut faire plusieurs paragraphes.
+    private static void DrawInspectorAbilities(List<SharedAbility> abilities, string playerHash)
+    {
+        ImGuiHelpers.ScaledDummy(4f);
+        ImGui.TextColored(MasterEventTheme.MutedTextColor, Loc.Get("SheetV2.Abilities"));
+        var width = LayoutControls.CardContentWidth;
+        var start = ImGui.GetCursorPosX();
+        for (var i = 0; i < abilities.Count; i++)
+        {
+            var a = abilities[i];
+            var flags = ImGuiTreeNodeFlags.SpanAvailWidth | ImGuiTreeNodeFlags.NoTreePushOnOpen;
+            if (a.Effect.Length == 0) flags |= ImGuiTreeNodeFlags.Leaf;
+            var open = ImGui.TreeNodeEx($"{a.Name}##insp_ability_{playerHash}_{i}", flags);
+            if (a.Uses.Length > 0)
+            {
+                var usesWidth = ImGui.CalcTextSize(a.Uses).X;
+                ImGui.SameLine(start + width - usesWidth);
+                ImGui.TextColored(MasterEventTheme.MutedTextColor, a.Uses);
+            }
+            if (!open || a.Effect.Length == 0) continue;
+            ImGui.Indent();
+            ImGui.PushTextWrapPos(start + width);
+            ImGui.TextColored(MasterEventTheme.TextSecondary, a.Effect);
+            ImGui.PopTextWrapPos();
+            ImGui.Unindent();
+            ImGuiHelpers.ScaledDummy(2f);
+        }
     }
 
     // ── Combat ──────────────────────────────────────────────────────────

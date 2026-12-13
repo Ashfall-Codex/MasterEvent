@@ -1050,7 +1050,7 @@ public sealed class Plugin : IDalamudPlugin
             {
                 wasTrackingMovement = false;
                 lastBroadcastRemaining = -1f;
-                sessionManager.SendPlayerStatUpdate();
+                sessionManager.SendPlayerStatUpdate(withAbilities: false);
             }
             return;
         }
@@ -1067,7 +1067,7 @@ public sealed class Plugin : IDalamudPlugin
 
         lastMovementBroadcast = now;
         lastBroadcastRemaining = local.MoveLeft;
-        sessionManager.SendPlayerStatUpdate();
+        sessionManager.SendPlayerStatUpdate(withAbilities: false);
     }
 
     private void ConnectToRelay()

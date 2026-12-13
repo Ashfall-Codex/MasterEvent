@@ -158,6 +158,10 @@ public class RelayMessage
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CustomCounter[]? Counters { get; set; }
 
+    [JsonPropertyName("abilities")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SharedAbility[]? Abilities { get; set; }
+
     [JsonPropertyName("weatherId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public byte WeatherId { get; set; }
