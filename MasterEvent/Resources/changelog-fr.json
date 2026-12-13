@@ -1,54 +1,28 @@
 {
-  "tagline": "Demandes de jet à toute la table avec suivi, seuil caché et avantage, et jet libre aux dés de votre choix.",
+  "tagline": "Critiques sans bonus, historique des jets dans son onglet et corrections en combat.",
   "entries": [
     {
-      "version": "3.0.4",
+      "version": "3.0.5",
       "date": "Décembre 2026",
-      "headline": "Le MJ demande un jet à plusieurs joueurs à la fois et suit les réponses sur une carte. Le jet libre accepte les dés de votre choix.",
+      "headline": "Cette mise à jour comporte des améliorations et des corrections.",
       "sections": [
         {
-          "title": "Demande de jet",
-          "icon": "HandPointRight",
-          "items": [
-            "Demandez un jet à plusieurs joueurs à la fois, ou à toute la table avec « Tous ». Une icône dans la barre de la scène ouvre la demande.",
-            "Une carte de suivi s'affiche dans l'onglet Scène et sur le second écran : qui a réussi, qui a échoué, qui n'a pas encore répondu, qui a passé, et le compte des réussites.",
-            "Depuis la carte, relancez les joueurs qui n'ont pas répondu, retirez la demande ou fermez le suivi. Une demande retirée disparaît chez le joueur.",
-            "Un joueur qui choisit « Ignorer » vous prévient : sa ligne indique qu'il a passé.",
-            "Seuil caché : le joueur lance sans connaître le seuil ni le verdict. Vous voyez le résultat et pouvez le révéler à la table. Tous les joueurs doivent être en 3.0.4, une version plus ancienne ignore ces demandes.",
-            "Avantage et désavantage : le joueur lance deux fois, et le meilleur ou le pire des deux jets compte.",
-            "Bonus de circonstance : ajoutez un bonus ou un malus à une demande, sans toucher à la fiche du joueur.",
-            "Sur un modèle en mode Seuil, chaque joueur vise sa propre valeur de stat, que vous pouvez ajuster pour toute la demande.",
-            "La liste des stats de la demande se filtre en tapant quelques lettres.",
-            "Une demande de groupe ne produit qu'une ligne dans le chat."
-          ]
-        },
-        {
-          "title": "Jet libre",
+          "title": "Dés",
           "icon": "Dice",
           "items": [
-            "« Autre... » lance les dés de votre choix : nombre de dés, nombre de faces, somme, meilleur dé ou pire dé, et un bonus. Le MJ comme les joueurs y ont accès, et vos derniers réglages sont retenus.",
-            "Le MJ qui joue un personnage lance le jet libre avec sa propre fiche, sous le nom de son personnage."
-          ]
-        },
-        {
-          "title": "Fiches et modèles",
-          "icon": "IdCard",
-          "items": [
-            "Vos stats ne reviennent plus aux valeurs par défaut quand vous rejoignez une séance. Il fallait jusqu'ici ré-appliquer sa fiche : elle est désormais gardée et transmise au MJ.",
-            "Les règles de progression et la répartition des points enregistrées par Ashfall Connect ne sont plus perdues quand le plugin réenregistre un modèle ou une fiche.",
-            "Un modèle peut décider qu'une réussite ou un échec critique garde le résultat du dé seul, sans la stat ni les bonus et malus. L'option se trouve dans les règles de jet du modèle, sous les seuils de critique. Le joueur qui lance doit avoir cette mise à jour pour que son jet la suive."
+            "Un modèle peut décider qu'une réussite ou un échec critique garde le résultat du dé seul, sans la stat ni les bonus et malus. L'option se trouve dans les règles de jet du modèle, sous les seuils de critique. Le joueur qui lance doit avoir cette mise à jour pour que son jet la suive.",
+            "L'historique des jets a son propre onglet dans la fenêtre des dés, et ses lignes ne sont plus coupées."
           ]
         },
         {
           "title": "Corrections",
           "icon": "Wrench",
           "items": [
-            "Un joueur qui retrouve son lobby en relançant le jeu ne se croit plus MJ de la séance.",
-            "Les cases à cocher ont un contour et se remplissent une fois cochées : leur état se lit mieux.",
             "Un marqueur posé en plein combat entre dans l'ordre du tour sous son nom complet, et non plus sous sa première lettre. Renommé pendant le combat, il l'est aussi dans l'ordre du tour.",
             "Un marqueur retiré du terrain en plein combat quitte aussi l'ordre du tour.",
-            "L'historique des jets a son propre onglet dans la fenêtre des dés, et ses lignes ne sont plus coupées.",
-            "Le bouton Météo de la barre latérale est retiré : la météo et l'heure se règlent dans une fenêtre ouverte depuis l'onglet Scène, par le bouton d'ambiance."
+            "Le bouton Météo de la barre latérale est retiré : la météo et l'heure se règlent dans une fenêtre ouverte depuis l'onglet Scène, par le bouton d'ambiance.",
+            "Un modèle modifié sur Ashfall Connect s'applique aux fiches et à la séance dès que le plugin le reçoit, sans relancer le jeu.",
+            "Les compteurs prennent la hauteur de la barre de vie, nom à gauche et valeur à droite : la valeur reste lisible quel que soit le remplissage."
           ]
         }
       ]
