@@ -1360,7 +1360,9 @@ public class SessionManager(string pluginConfigDir)
 
     public void SavePlayerSheet(PlayerSheet sheet)
     {
-        CloudSync?.QueueSheetPush(saveManager.SaveSheet(sheet));
+        // Enregistrée d'abord : avec « ?. », un coffre absent sautait aussi l'écriture du fichier.
+        var key = saveManager.SaveSheet(sheet);
+        CloudSync?.QueueSheetPush(key);
     }
 
     public PlayerSheet? LoadPlayerSheet(string name)
@@ -2356,27 +2358,69 @@ public class SessionManager(string pluginConfigDir)
             Plugin.ChatGui.Print(string.Format(
                 Loc.Get("Chat.TemplateUpdated"),
                 remote.Name, remote.SourceVersion));
+            PrintSheetSyncReports(syncReports);
+        });
+    }
 
-            if (syncReports.Count > 0)
+    private static void PrintSheetSyncReports(List<(string Sheet, TemplateSyncHelper.SheetSyncReport Report)> reports)
+    {
+        if (reports.Count == 0) return;
+
+        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.SheetsAutoSyncedHeader"), reports.Count));
+        foreach (var (sheetName, r) in reports)
+        {
+            if (r.HasStructureChanges)
             {
                 Plugin.ChatGui.Print(string.Format(
-                    Loc.Get("Chat.SheetsAutoSyncedHeader"),
-                    syncReports.Count));
-                foreach (var (sheetName, r) in syncReports)
-                {
-                    if (r.HasStructureChanges)
-                    {
-                        Plugin.ChatGui.Print(string.Format(
-                            Loc.Get("Chat.SheetAutoSyncedLine"),
-                            sheetName,
-                            r.StatsAdded, r.StatsRemoved, r.StatsRenamed,
-                            r.CountersAdded, r.CountersRemoved, r.CountersRenamed));
-                    }
-                    if (r.ValuesRecomputed > 0)
-                        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.SheetRecomputedLine"), sheetName, r.ValuesRecomputed));
-                }
+                    Loc.Get("Chat.SheetAutoSyncedLine"),
+                    sheetName,
+                    r.StatsAdded, r.StatsRemoved, r.StatsRenamed,
+                    r.CountersAdded, r.CountersRemoved, r.CountersRenamed));
             }
-        });
+            if (r.ValuesRecomputed > 0)
+                Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.SheetRecomputedLine"), sheetName, r.ValuesRecomputed));
+        }
+    }
+
+    /// Modèle changé hors du jeu (portail, autre poste) et reçu par le coffre : fiches et séance suivent comme
+    /// après un enregistrement dans l'éditeur. Sans cela, une stat retirée du modèle restait sur les fiches, et
+    /// chaque chargement de fiche la rendait au personnage.
+    public void ApplyTemplateFromVault(string name)
+    {
+        var template = LoadTemplate(name);
+        if (template == null) return;
+
+        var reports = SyncSheetsWithTemplate(template, null);
+        // Joueur dans la salle d'un autre MJ, on garde le modèle qu'il diffuse.
+        if (MayChooseTemplate && RefreshActiveTemplate(template, null))
+            RefreshLoadedSheetTotals(template);
+
+        Plugin.ChatGui.Print(string.Format(Loc.Get("Chat.TemplateFromVault"), name));
+        PrintSheetSyncReports(reports);
+    }
+
+    // Fiche v2 chargée et tout juste réalignée : ses totaux recalculés passent au personnage en séance. Les autres
+    // stats gardent leur valeur de séance, que le MJ a pu retoucher.
+    private void RefreshLoadedSheetTotals(EventTemplate template)
+    {
+        if (ProgressionRules.Of(template) is not { } rules || LoadedSheetName == null) return;
+        var player = PartyMembers.FirstOrDefault(p => p.Hash == LocalPlayerHash);
+        if (player?.Stats == null) return;
+        var sheet = LoadPlayerSheet(LoadedSheetName);
+        if (sheet?.Stats == null || !string.Equals(sheet.TemplateName, template.Name, StringComparison.Ordinal)) return;
+
+        var generated = rules.GeneratedIds();
+        foreach (var stat in player.Stats.Where(s => generated.Contains(s.Id)))
+            if (sheet.Stats.FirstOrDefault(s => s.Id == stat.Id) is { } saved) stat.Modifier = saved.Modifier;
+        if (sheet.HpMax != player.HpMax)
+        {
+            var follow = player.Hp >= player.HpMax;
+            player.HpMax = sheet.HpMax;
+            player.Hp = follow ? player.HpMax : Math.Min(player.Hp, player.HpMax);
+        }
+
+        SendPlayerStatUpdate();
+        BroadcastPlayerUpdate();
     }
 
     // Vérifie au démarrage si des mises à jour sont disponibles pour les modèles abonnés.
@@ -2437,8 +2481,22 @@ public class SessionManager(string pluginConfigDir)
         ShowMpBar = cache.ShowMpBar;
         ShowShield = cache.ShowShield;
         DiceMax = cache.DiceMax;
-        if (cache.ActiveTemplate != null)
-            ActiveTemplate = cache.ActiveTemplate;
+        if (cache.ActiveTemplate == null) return;
+
+        // Le modèle a pu changer depuis (portail, coffre, éditeur hors séance) : sa version enregistrée l'emporte
+        // sur la copie du cache, et les marqueurs restaurés suivent ses définitions.
+        var saved = LoadTemplate(cache.ActiveTemplate.Name);
+        ActiveTemplate = saved ?? cache.ActiveTemplate;
+        if (saved == null) return;
+
+        RealignRulesWithTemplate();
+        if (saved.StatDefinitions is not { Count: > 0 } && saved.CounterDefinitions is not { Count: > 0 }) return;
+        foreach (var marker in CurrentMarkers.Markers.Where(m => m.HasData))
+        {
+            marker.Stats ??= [];
+            marker.Counters ??= [];
+            TemplateSyncHelper.SyncStatsAndCounters(marker.Stats, marker.Counters, saved);
+        }
     }
 
 

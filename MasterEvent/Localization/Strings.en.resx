@@ -4039,4 +4039,7 @@ Disable to stay connected in instances.</value>
   <data name="SheetV2.Hide" xml:space="preserve">
     <value>Hide</value>
   </data>
+  <data name="Chat.TemplateFromVault" xml:space="preserve">
+    <value>[MasterEvent] Template "{0}" updated from the Ashfall Connect vault.</value>
+  </data>
 </root>

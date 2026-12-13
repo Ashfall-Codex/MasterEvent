@@ -4038,4 +4038,7 @@ Désactivez pour rester connecté en instance.</value>
   <data name="SheetV2.Hide" xml:space="preserve">
     <value>Masquer</value>
   </data>
+  <data name="Chat.TemplateFromVault" xml:space="preserve">
+    <value>[MasterEvent] Modèle « {0} » mis à jour depuis le coffre Ashfall Connect.</value>
+  </data>
 </root>
